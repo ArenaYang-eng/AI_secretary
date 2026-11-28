@@ -32,6 +32,10 @@
   .sec { margin-top:16px; }
   .sec-title { font-size:18px; font-weight:600; display:flex; align-items:center; gap:8px; margin-bottom:8px; }
   .sec-title .cnt { font-size:14px; color:#888; font-weight:400; }
+  .clear-done { margin-left:auto; display:none; border:1px solid #ddd; background:#fff; color:#666; font-size:14px; padding:6px 12px; border-radius:8px; cursor:pointer; font-weight:400; }
+  .clear-done.show { display:block; }
+  .clear-done:hover { color:#d03030; border-color:#e5aaaa; }
+  @media (hover:none) { .row .del { opacity:1; } }
   .empty { font-size:15px; color:#aaa; padding:12px 4px; }
   .row { display:flex; align-items:center; gap:12px; padding:12px; border-radius:10px; border:1px solid #ddd; margin-bottom:8px; background:#fff; }
   .row .cbx { width:28px; height:28px; flex:none; cursor:pointer; accent-color:#1a1a1a; }
@@ -135,6 +139,12 @@
   .modal-actions { display:grid; gap:8px; }
   .modal-actions .btn { min-height:46px; padding:10px 14px; font-weight:600; }
   .btn-danger { color:#d03030; border-color:#e5aaaa; }
+  .row .edit { flex:none; width:40px; height:40px; border:none; background:transparent; color:#999; cursor:pointer; border-radius:8px; align-items:center; justify-content:center; display:flex; opacity:0; }
+  .row:hover .edit, .row:focus-within .edit { opacity:1; }
+  .edit:hover { color:#1a1a1a; background:#eee; }
+  @media (hover:none) { .row .edit { opacity:1; } }
+  .note-txt { cursor:text; white-space:pre-wrap; word-break:break-word; }
+  #noteEditText { width:100%; min-height:140px; box-sizing:border-box; padding:12px; font-size:18px; line-height:1.5; font-family:inherit; border:1px solid #ccc; border-radius:10px; resize:vertical; margin-bottom:12px; }
 
 </style>
 <link rel="manifest" href="manifest.json">
@@ -165,11 +175,11 @@ if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
   </div>
   <div class="status" id="status">可以這樣說：「提醒我明天早上8點吃藥」、「記得繳水費」</div>
   <div class="sec">
-    <div class="sec-title">提醒事項 <span class="cnt" id="remCnt"></span></div>
+    <div class="sec-title">提醒事項 <span class="cnt" id="remCnt"></span><button class="clear-done" id="clearRemDone">清除已完成</button></div>
     <div id="remList"></div>
   </div>
   <div class="sec">
-    <div class="sec-title">備忘錄 <span class="cnt" id="noteCnt"></span></div>
+    <div class="sec-title">備忘錄 <span class="cnt" id="noteCnt"></span><button class="clear-done" id="clearNoteDone">清除已完成</button></div>
     <div id="noteList"></div>
   </div>
 
@@ -219,6 +229,17 @@ if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
     <div class="backup-hint">
       備份檔可以透過 LINE、AirDrop、訊息、Email 或雲端硬碟傳給另一支手機，再使用「匯入備份」。
       匯入時可選擇「合併」或「完全取代」。
+    </div>
+  </div>
+
+  <div class="modal-backdrop" id="noteEditModal">
+    <div class="modal">
+      <h3>修改備忘錄</h3>
+      <textarea id="noteEditText" maxlength="2000"></textarea>
+      <div class="modal-actions">
+        <button class="btn" id="noteEditSave" style="background:#1a1a1a;color:#fff;">儲存</button>
+        <button class="btn" id="noteEditCancel">取消</button>
+      </div>
     </div>
   </div>
 
@@ -1024,6 +1045,7 @@ if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
   function esc(s){var d=document.createElement('div');d.textContent=s;return d.innerHTML;}
   var DEL='<button class="del" aria-label="刪除"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M4 7h16"/><path d="M9 7V5a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2"/><path d="M6 7l1 13a1 1 0 0 0 1 1h8a1 1 0 0 0 1-1l1-13"/></svg></button>';
   
+  var EDIT='<button class="edit" aria-label="修改"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20h4L19 9l-4-4L4 16z"/><path d="M13.5 6.5l4 4"/></svg></button>';
   function rowHTML(item,isRem){
     if(isRem){
       var diff=item.due-Date.now();
@@ -1036,13 +1058,55 @@ if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
       else label=fmtDate(new Date(item.due));
       return '<div class="row'+dueCls+(item.done?' done':'')+'" data-id="'+item.id+'"><input type="checkbox" class="cbx" '+(item.done?'checked':'')+'><div class="body"><div class="txt">'+esc(item.text)+'</div><div class="meta">'+label+'</div></div>'+DEL+'</div>';
     }
-    return '<div class="row'+(item.done?' done':'')+'" data-id="'+item.id+'"><input type="checkbox" class="cbx" '+(item.done?'checked':'')+'><div class="body"><div class="txt">'+esc(item.text)+'</div></div>'+DEL+'</div>';
+    return '<div class="row'+(item.done?' done':'')+'" data-id="'+item.id+'"><input type="checkbox" class="cbx" '+(item.done?'checked':'')+'><div class="body"><div class="txt note-txt">'+esc(item.text)+'</div></div>'+EDIT+DEL+'</div>';
   }
   
+  // --- 修改備忘錄 ---
+  var editingNoteId=null;
+  function openNoteEdit(id){
+    var n=state.notes.filter(function(x){return x.id===id;})[0];
+    if(!n) return;
+    editingNoteId=id;
+    $('noteEditText').value=n.text;
+    $('noteEditModal').classList.add('show');
+    setTimeout(function(){var t=$('noteEditText');t.focus();t.setSelectionRange(t.value.length,t.value.length);},50);
+  }
+  function closeNoteEdit(){
+    editingNoteId=null;
+    $('noteEditModal').classList.remove('show');
+  }
+  function saveNoteEdit(){
+    var v=$('noteEditText').value.trim();
+    if(!v){ setStatus('內容不能是空白；若要移除請按刪除。', true); return; }
+    var n=state.notes.filter(function(x){return x.id===editingNoteId;})[0];
+    if(!n){ closeNoteEdit(); setStatus('這筆備忘錄已不存在（可能已在其他裝置刪除）。', true); return; }
+    if(n.text!==v){ n.text=v; save(); render(); setStatus('備忘錄已修改', false); }
+    closeNoteEdit();
+  }
+  $('noteEditSave').addEventListener('click',saveNoteEdit);
+  $('noteEditCancel').addEventListener('click',closeNoteEdit);
+  $('noteEditModal').addEventListener('click',function(e){ if(e.target===$('noteEditModal')) closeNoteEdit(); });
+
+  // --- 清除已完成 ---
+  function clearDone(which){
+    var isRem = which==='rem';
+    var list = isRem ? state.reminders : state.notes;
+    var n = list.filter(function(x){return x.done;}).length;
+    if(!n) return;
+    if(!confirm('要刪除全部 '+n+' 筆已完成的'+(isRem?'提醒':'備忘錄')+'嗎？')) return;
+    if(isRem) state.reminders = state.reminders.filter(function(x){return !x.done;});
+    else state.notes = state.notes.filter(function(x){return !x.done;});
+    save(); render(); setStatus('已清除 '+n+' 筆已完成項目', false);
+  }
+  $('clearRemDone').addEventListener('click', function(){ clearDone('rem'); });
+  $('clearNoteDone').addEventListener('click', function(){ clearDone('note'); });
+
   function render(){
     var r=state.reminders,nt=state.notes;
     $('remCnt').textContent=r.length?'（未完成 '+r.filter(function(x){return !x.done}).length+'）':'';
     $('noteCnt').textContent=nt.length?'（共 '+nt.length+' 筆）':'';
+    $('clearRemDone').classList.toggle('show', r.some(function(x){return x.done;}));
+    $('clearNoteDone').classList.toggle('show', nt.some(function(x){return x.done;}));
     $('remList').innerHTML=r.length?r.map(function(x){return rowHTML(x,true)}).join(''):'<div class="empty">還沒有提醒。可以說：「提醒我明天早上8點吃藥」</div>';
     $('noteList').innerHTML=nt.length?nt.map(function(x){return rowHTML(x,false)}).join(''):'<div class="empty">還沒有備忘。可以說：「記得繳水費」</div>';
     
@@ -1054,6 +1118,11 @@ if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
         list.forEach(function(x){if(x.id===id){x.done=!x.done; if(!x.done && x.due>Date.now()) x.ackd=false;}});
         save();render();
       });
+      if(!isRem){
+        var openEdit=function(){openNoteEdit(id);};
+        var eb=row.querySelector('.edit'); if(eb) eb.addEventListener('click',openEdit);
+        var tx=row.querySelector('.note-txt'); if(tx) tx.addEventListener('click',openEdit);
+      }
       row.querySelector('.del').addEventListener('click',function(){
         state.reminders=state.reminders.filter(function(x){return x.id!==id});
         state.notes=state.notes.filter(function(x){return x.id!==id});
