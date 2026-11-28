@@ -35,7 +35,6 @@
   .clear-done { margin-left:auto; display:none; border:1px solid #ddd; background:#fff; color:#666; font-size:14px; padding:6px 12px; border-radius:8px; cursor:pointer; font-weight:400; }
   .clear-done.show { display:block; }
   .clear-done:hover { color:#d03030; border-color:#e5aaaa; }
-  @media (hover:none) { .row .del { opacity:1; } }
   .empty { font-size:15px; color:#aaa; padding:12px 4px; }
   .row { display:flex; align-items:center; gap:12px; padding:12px; border-radius:10px; border:1px solid #ddd; margin-bottom:8px; background:#fff; }
   .row .cbx { width:28px; height:28px; flex:none; cursor:pointer; accent-color:#1a1a1a; }
@@ -53,6 +52,7 @@
   .row .del { opacity:0; flex:none; width:40px; height:40px; border:none; background:transparent; color:#999; cursor:pointer; border-radius:8px; align-items:center; justify-content:center; display:flex; }
   .row:hover .del, .row:focus-within .del { opacity:1; }
   .del:hover { color:#d03030; background:#f8d7d7; }
+  @media (hover:none) { .row .del { opacity:1; } }
   .hint { font-size:13px; color:#999; margin-top:14px; line-height:1.7; }
 
   #stopAlarmBtn {
