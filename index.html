@@ -35,9 +35,8 @@
   .clear-done { margin-left:auto; display:none; border:1px solid #ddd; background:#fff; color:#666; font-size:14px; padding:6px 12px; border-radius:8px; cursor:pointer; font-weight:400; }
   .clear-done.show { display:block; }
   .clear-done:hover { color:#d03030; border-color:#e5aaaa; }
-  @media (hover:none) { .row .del { opacity:1; } }
   .empty { font-size:15px; color:#aaa; padding:12px 4px; }
-  .row { display:flex; align-items:center; gap:12px; padding:12px; border-radius:10px; border:1px solid #ddd; margin-bottom:8px; background:#fff; }
+  .row { display:flex; align-items:center; gap:8px; padding:12px; border-radius:10px; border:1px solid #ddd; margin-bottom:8px; background:#fff; }
   .row .cbx { width:28px; height:28px; flex:none; cursor:pointer; accent-color:#1a1a1a; }
   .row .body { flex:1; min-width:0; }
   .row .txt { font-size:19px; }
@@ -50,8 +49,7 @@
     50% { background: #fdd0d0; }
     100% { background: #fdeeee; }
   }
-  .row .del { opacity:0; flex:none; width:40px; height:40px; border:none; background:transparent; color:#999; cursor:pointer; border-radius:8px; align-items:center; justify-content:center; display:flex; }
-  .row:hover .del, .row:focus-within .del { opacity:1; }
+  .row .del { flex:none; width:36px; height:40px; border:none; background:transparent; color:#999; cursor:pointer; border-radius:8px; align-items:center; justify-content:center; display:flex; }
   .del:hover { color:#d03030; background:#f8d7d7; }
   .hint { font-size:13px; color:#999; margin-top:14px; line-height:1.7; }
 
@@ -139,16 +137,14 @@
   .modal-actions { display:grid; gap:8px; }
   .modal-actions .btn { min-height:46px; padding:10px 14px; font-weight:600; }
   .btn-danger { color:#d03030; border-color:#e5aaaa; }
-  .row .edit { flex:none; width:40px; height:40px; border:none; background:transparent; color:#999; cursor:pointer; border-radius:8px; align-items:center; justify-content:center; display:flex; opacity:0; }
-  .row:hover .edit, .row:focus-within .edit { opacity:1; }
+  .row .edit { flex:none; width:36px; height:40px; border:none; background:transparent; color:#999; cursor:pointer; border-radius:8px; align-items:center; justify-content:center; display:flex; }
   .edit:hover { color:#1a1a1a; background:#eee; }
-  .row .gcal { flex:none; width:40px; height:40px; border:none; background:transparent; color:#999; cursor:pointer; border-radius:8px; align-items:center; justify-content:center; display:flex; }
+  .row .gcal { flex:none; width:36px; height:40px; border:none; background:transparent; color:#999; cursor:pointer; border-radius:8px; align-items:center; justify-content:center; display:flex; }
   .gcal:hover, .gcal:active { color:#1a1a1a; background:#eee; }
   .acct-row { display:flex; align-items:center; gap:8px; padding:8px 0; border-top:1px solid #eee; font-size:15px; }
   .acct-row .acct-name { flex:1; min-width:0; overflow-wrap:anywhere; }
   .acct-row .btn { min-height:36px; padding:4px 12px; font-size:14px; }
   .acct-input { width:100%; box-sizing:border-box; padding:9px; font-size:15px; border:1px solid #ccc; border-radius:8px; margin-top:6px; }
-  @media (hover:none) { .row .edit { opacity:1; } }
   .note-txt { cursor:text; white-space:pre-wrap; word-break:break-word; }
   #noteEditText { width:100%; min-height:140px; box-sizing:border-box; padding:12px; font-size:18px; line-height:1.5; font-family:inherit; border:1px solid #ccc; border-radius:10px; resize:vertical; margin-bottom:12px; }
 
@@ -267,6 +263,10 @@ if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
     <div class="modal">
       <h3>加到 Google 日曆</h3>
       <p id="gcalSummary"></p>
+      <div id="gcalWhenWrap" style="display:none;margin:0 0 12px;">
+        <label for="gcalWhen" style="font-size:14px;color:#555;">事件時間（請確認，可修改）</label>
+        <input type="datetime-local" id="gcalWhen" class="acct-input">
+      </div>
       <div class="modal-actions" id="gcalChoices"></div>
       <div class="modal-actions" style="margin-top:8px;"><button class="btn" id="gcalCancelBtn">取消</button></div>
     </div>
@@ -1123,7 +1123,7 @@ if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
       else label=fmtDate(new Date(item.due));
       return '<div class="row'+dueCls+(item.done?' done':'')+'" data-id="'+item.id+'"><input type="checkbox" class="cbx" '+(item.done?'checked':'')+'><div class="body"><div class="txt">'+esc(item.text)+'</div><div class="meta">'+label+'</div></div>'+GCAL+DEL+'</div>';
     }
-    return '<div class="row'+(item.done?' done':'')+'" data-id="'+item.id+'"><input type="checkbox" class="cbx" '+(item.done?'checked':'')+'><div class="body"><div class="txt note-txt">'+esc(item.text)+'</div></div>'+EDIT+DEL+'</div>';
+    return '<div class="row'+(item.done?' done':'')+'" data-id="'+item.id+'"><input type="checkbox" class="cbx" '+(item.done?'checked':'')+'><div class="body"><div class="txt note-txt">'+esc(item.text)+'</div></div>'+GCAL+EDIT+DEL+'</div>';
   }
   
   // --- 修改備忘錄 ---
@@ -1211,12 +1211,13 @@ if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
   function gcalStamp(d){
     return d.getFullYear()+p2(d.getMonth()+1)+p2(d.getDate())+'T'+p2(d.getHours())+p2(d.getMinutes())+'00';
   }
-  function gcalUrl(item, email){
+  function gcalUrl(ev, email){
     var tz = 'Asia/Taipei';
     try{ tz = Intl.DateTimeFormat().resolvedOptions().timeZone || tz; }catch(e){}
-    var q = ['action=TEMPLATE', 'text='+encodeURIComponent(item.text),
-      'dates='+gcalStamp(new Date(item.due))+'/'+gcalStamp(new Date(item.due+3600000)),
-      'details='+encodeURIComponent('由 AI 小秘書建立'), 'ctz='+encodeURIComponent(tz)];
+    var q = ['action=TEMPLATE', 'text='+encodeURIComponent(ev.title)];
+    if (ev.start) q.push('dates='+gcalStamp(new Date(ev.start))+'/'+gcalStamp(new Date(ev.start+3600000)));
+    q.push('details='+encodeURIComponent(ev.details || '由 AI 小秘書建立'));
+    q.push('ctz='+encodeURIComponent(tz));
     if (email) q.push('authuser='+encodeURIComponent(email));
     return 'https://calendar.google.com/calendar/render?'+q.join('&');
   }
@@ -1226,36 +1227,58 @@ if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
     document.body.appendChild(a); a.click(); document.body.removeChild(a);
   }
   function closeGcalModal(){ $('gcalModal').classList.remove('show'); }
-  function doGcal(item, email){
+  function doGcal(ev, email, readTime){
+    if (readTime){
+      var v = $('gcalWhen').value, d = v ? new Date(v) : null;
+      ev = {title:ev.title, details:ev.details, start:(d && !isNaN(d.getTime())) ? d.getTime() : null};
+    }
     var g = loadG();
     g.last = email || '';
     saveG(g);
     closeGcalModal();
-    openExternal(gcalUrl(item, email));
+    openExternal(gcalUrl(ev, email));
     setStatus('已開啟 Google 日曆' + (email ? '（' + email + '）' : '') + '，請按「儲存」完成加入。', false);
   }
+  function localInputValue(d){
+    return d.getFullYear()+'-'+p2(d.getMonth()+1)+'-'+p2(d.getDate())+'T'+p2(d.getHours())+':'+p2(d.getMinutes());
+  }
+  // 備忘錄：從文字辨識日期時間當預設，標題去掉日期時間與「請記錄行事曆」這類指示
+  function noteEvent(text){
+    var nz = normalizeNumbers(text);
+    var t = parseTime(nz);
+    var title = stripTimeWords(nz).replace(/(請|幫我|記得)?\s*(記錄|記到|記入|加入|加到|寫入|新增)\s*(到|進)?\s*(google\s*)?(行事曆|日曆|曆)/ig,'').replace(/^[\s,，、。:：]+|[\s,，、。:：]+$/g,'');
+    if (!title) title = text;
+    if (!t){ t = new Date(); t.setDate(t.getDate()+1); t.setHours(9,0,0,0); }
+    return {title:title, details:text, start:t.getTime()};
+  }
   function openGcal(id){
-    var item = null;
+    var item = null, isNote = false;
     state.reminders.forEach(function(x){ if (x.id === id) item = x; });
+    if (!item){ state.notes.forEach(function(x){ if (x.id === id){ item = x; isNote = true; } }); }
     if (!item) return;
+    var ev = isNote ? noteEvent(item.text) : {title:item.text, details:'由 AI 小秘書建立', start:item.due};
     var g = loadG();
-    if (!g.accounts.length){ doGcal(item, ''); return; }
-    var known = g.accounts.some(function(a){ return a.email === g.last; });
-    if (!g.ask && known){ doGcal(item, g.last); return; }
-    $('gcalSummary').textContent = item.text + '（' + fmtDate(new Date(item.due)) + '）';
+    if (!isNote){
+      if (!g.accounts.length){ doGcal(ev, ''); return; }
+      var known = g.accounts.some(function(a){ return a.email === g.last; });
+      if (!g.ask && known){ doGcal(ev, g.last); return; }
+    }
+    $('gcalSummary').textContent = isNote ? item.text : item.text + '（' + fmtDate(new Date(item.due)) + '）';
+    $('gcalWhenWrap').style.display = isNote ? 'block' : 'none';
+    if (isNote) $('gcalWhen').value = localInputValue(new Date(ev.start));
     var box = $('gcalChoices'); box.innerHTML = '';
     var accts = g.accounts.slice().sort(function(a,b){ return (b.email===g.last) - (a.email===g.last); });
     accts.forEach(function(a){
       var b = document.createElement('button');
       b.className = 'btn';
       b.textContent = (a.email===g.last ? '★ ' : '') + (a.label ? a.label + '（' + a.email + '）' : a.email);
-      b.addEventListener('click', function(){ doGcal(item, a.email); });
+      b.addEventListener('click', function(){ doGcal(ev, a.email, isNote); });
       box.appendChild(b);
     });
     var nb = document.createElement('button');
     nb.className = 'btn';
-    nb.textContent = '不指定帳號（用瀏覽器目前登入的）';
-    nb.addEventListener('click', function(){ doGcal(item, ''); });
+    nb.textContent = accts.length ? '不指定帳號（用瀏覽器目前登入的）' : '開啟 Google 日曆';
+    nb.addEventListener('click', function(){ doGcal(ev, '', isNote); });
     box.appendChild(nb);
     $('gcalModal').classList.add('show');
   }
