@@ -1,0 +1,1435 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<meta name="theme-color" content="#ffffff">
+<title>AI 隨身小秘書</title>
+<style>
+  * { box-sizing: border-box; }
+  body { font-family: -apple-system, "PingFang TC", "Noto Sans TC", "Microsoft JhengHei", sans-serif; margin:0; background:#fafafa; color:#1a1a1a; }
+  #app { max-width:640px; margin:0 auto; padding:16px; }
+  button, input { font:inherit; }
+  .head { text-align:center; padding:8px 0 4px; }
+  .clock { font-size:44px; font-weight:600; line-height:1.1; font-variant-numeric:tabular-nums; }
+  .date { font-size:17px; color:#666; margin-top:4px; }
+  .week { display:inline-block; margin-left:8px; padding:2px 10px; border-radius:6px; background:#fde8e8; font-size:14px; }
+  .inputbar { display:flex; gap:8px; margin:16px 0 8px; }
+  .inputbar input { flex:1; min-width:0; font-size:20px; padding:14px 16px; border-radius:12px; border:2px solid #ccc; background:#fff; }
+  .inputbar input:focus { outline:none; border-color:#1a1a1a; }
+  .btn { border:2px solid #ccc; background:#fff; color:#1a1a1a; border-radius:12px; cursor:pointer; display:flex; align-items:center; justify-content:center; }
+  .btn:active { background:#eee; }
+  .btn-icon { width:56px; height:56px; flex:none; transition: all 0.2s; }
+  .btn-add { height:56px; padding:0 20px; font-size:18px; font-weight:600; background:#1a1a1a; color:#fff; border-color:#1a1a1a; }
+  .btn-listening { border-color:#d03030; color:#fff; background-color: #d03030; animation: pulse 1.5s infinite; }
+  @keyframes pulse {
+    0% { transform: scale(1); box-shadow: 0 0 0 0 rgba(208, 48, 48, 0.7); }
+    70% { transform: scale(1.05); box-shadow: 0 0 0 10px rgba(208, 48, 48, 0); }
+    100% { transform: scale(1); box-shadow: 0 0 0 0 rgba(208, 48, 48, 0); }
+  }
+  .status { min-height:22px; font-size:15px; color:#666; margin-bottom:8px; transition: color 0.3s;}
+  .status.warning { color: #d03030; font-weight: bold; }
+  .sec { margin-top:16px; }
+  .sec-title { font-size:18px; font-weight:600; display:flex; align-items:center; gap:8px; margin-bottom:8px; }
+  .sec-title .cnt { font-size:14px; color:#888; font-weight:400; }
+  .clear-done { margin-left:auto; display:none; border:1px solid #ddd; background:#fff; color:#666; font-size:14px; padding:6px 12px; border-radius:8px; cursor:pointer; font-weight:400; }
+  .clear-done.show { display:block; }
+  .clear-done:hover { color:#d03030; border-color:#e5aaaa; }
+  @media (hover:none) { .row .del { opacity:1; } }
+  .empty { font-size:15px; color:#aaa; padding:12px 4px; }
+  .row { display:flex; align-items:center; gap:12px; padding:12px; border-radius:10px; border:1px solid #ddd; margin-bottom:8px; background:#fff; }
+  .row .cbx { width:28px; height:28px; flex:none; cursor:pointer; accent-color:#1a1a1a; }
+  .row .body { flex:1; min-width:0; }
+  .row .txt { font-size:19px; }
+  .row.done .txt { text-decoration:line-through; color:#aaa; }
+  .row .meta { font-size:14px; color:#777; margin-top:2px; font-variant-numeric:tabular-nums; }
+  .row.due { border-color:#d03030; background:#fdeeee; animation: flash-bg 1.2s infinite; }
+  .row.due .meta { color:#d03030; font-weight:600; }
+  @keyframes flash-bg {
+    0% { background: #fdeeee; }
+    50% { background: #fdd0d0; }
+    100% { background: #fdeeee; }
+  }
+  .row .del { opacity:0; flex:none; width:40px; height:40px; border:none; background:transparent; color:#999; cursor:pointer; border-radius:8px; align-items:center; justify-content:center; display:flex; }
+  .row:hover .del, .row:focus-within .del { opacity:1; }
+  .del:hover { color:#d03030; background:#f8d7d7; }
+  .hint { font-size:13px; color:#999; margin-top:14px; line-height:1.7; }
+
+  #stopAlarmBtn {
+    display: none;
+    position: fixed;
+    left: 50%;
+    bottom: 32px;
+    transform: translateX(-50%);
+    z-index: 999;
+    padding: 18px 48px;
+    font-size: 22px;
+    font-weight: 700;
+    color: #fff;
+    background: #d03030;
+    border: none;
+    border-radius: 50px;
+    box-shadow: 0 6px 24px rgba(208, 48, 48, 0.55);
+    cursor: pointer;
+    animation: stopBtnPulse 1s infinite;
+  }
+  #stopAlarmBtn.show { display: block; }
+  #stopAlarmBtn:active { background: #a02020; }
+  @keyframes stopBtnPulse {
+    0% { box-shadow: 0 6px 24px rgba(208, 48, 48, 0.55); }
+    50% { box-shadow: 0 6px 36px rgba(208, 48, 48, 0.95); }
+    100% { box-shadow: 0 6px 24px rgba(208, 48, 48, 0.55); }
+  }
+
+  /* --- 資料管理 / 設定 --- */
+  .settings-btn {
+    width:100%;
+    margin-top:18px;
+    padding:12px 16px;
+    font-size:16px;
+    font-weight:600;
+  }
+  .settings-panel {
+    display:none;
+    margin-top:10px;
+    padding:14px;
+    border:1px solid #ddd;
+    border-radius:12px;
+    background:#fff;
+  }
+  .settings-panel.show { display:block; }
+  .settings-title { font-size:17px; font-weight:600; margin-bottom:12px; }
+  .settings-row {
+    display:flex;
+    align-items:center;
+    justify-content:space-between;
+    gap:12px;
+    padding:10px 0;
+    border-top:1px solid #eee;
+  }
+  .settings-row:first-of-type { border-top:0; }
+  .settings-row label { font-size:15px; }
+  .settings-row input[type="range"] { flex:1; min-width:120px; }
+  .volume-value { width:46px; text-align:right; font-variant-numeric:tabular-nums; }
+  .data-actions { display:grid; grid-template-columns:1fr 1fr; gap:8px; margin-top:10px; }
+  .data-actions .btn { min-height:44px; padding:8px 10px; font-size:15px; }
+  .backup-hint { margin-top:8px; font-size:13px; line-height:1.6; color:#777; }
+  .hidden-file { display:none; }
+
+  .modal-backdrop {
+    display:none;
+    position:fixed;
+    inset:0;
+    z-index:1000;
+    background:rgba(0,0,0,.35);
+    align-items:center;
+    justify-content:center;
+    padding:20px;
+  }
+  .modal-backdrop.show { display:flex; }
+  .modal {
+    width:min(420px,100%);
+    background:#fff;
+    border-radius:16px;
+    padding:20px;
+    box-shadow:0 12px 40px rgba(0,0,0,.25);
+  }
+  .modal h3 { margin:0 0 10px; font-size:20px; }
+  .modal p { margin:0 0 16px; color:#555; line-height:1.6; }
+  .modal-actions { display:grid; gap:8px; }
+  .modal-actions .btn { min-height:46px; padding:10px 14px; font-weight:600; }
+  .btn-danger { color:#d03030; border-color:#e5aaaa; }
+  .row .edit { flex:none; width:40px; height:40px; border:none; background:transparent; color:#999; cursor:pointer; border-radius:8px; align-items:center; justify-content:center; display:flex; opacity:0; }
+  .row:hover .edit, .row:focus-within .edit { opacity:1; }
+  .edit:hover { color:#1a1a1a; background:#eee; }
+  .row .gcal { flex:none; width:40px; height:40px; border:none; background:transparent; color:#999; cursor:pointer; border-radius:8px; align-items:center; justify-content:center; display:flex; }
+  .gcal:hover, .gcal:active { color:#1a1a1a; background:#eee; }
+  .acct-row { display:flex; align-items:center; gap:8px; padding:8px 0; border-top:1px solid #eee; font-size:15px; }
+  .acct-row .acct-name { flex:1; min-width:0; overflow-wrap:anywhere; }
+  .acct-row .btn { min-height:36px; padding:4px 12px; font-size:14px; }
+  .acct-input { width:100%; box-sizing:border-box; padding:9px; font-size:15px; border:1px solid #ccc; border-radius:8px; margin-top:6px; }
+  @media (hover:none) { .row .edit { opacity:1; } }
+  .note-txt { cursor:text; white-space:pre-wrap; word-break:break-word; }
+  #noteEditText { width:100%; min-height:140px; box-sizing:border-box; padding:12px; font-size:18px; line-height:1.5; font-family:inherit; border:1px solid #ccc; border-radius:10px; resize:vertical; margin-bottom:12px; }
+
+</style>
+<link rel="manifest" href="manifest.json">
+<link rel="apple-touch-icon" href="icon-192.png">
+<link rel="icon" type="image/png" sizes="192x192" href="icon-192.png">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="小秘書">
+<script>
+if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
+  navigator.serviceWorker.register('sw.js').catch(function(){});
+}
+</script>
+</head>
+<body>
+<div id="app">
+  <div class="head">
+    <div class="clock" id="clock">--:--:--</div>
+    <div class="date"><span id="dateTxt"></span><span class="week" id="weekTxt"></span></div>
+  </div>
+  <div class="inputbar">
+    <button class="btn btn-icon" id="micBtn" aria-label="語音輸入">
+      <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0"/><path d="M12 18v3"/></svg>
+    </button>
+    <input id="inp" placeholder="打字或按麥克風說話…" autocomplete="off">
+    <button class="btn btn-add" id="addBtn">記下來</button>
+  </div>
+  <div class="status" id="status">可以這樣說：「提醒我明天早上8點吃藥」、「記得繳水費」</div>
+  <div class="sec">
+    <div class="sec-title">提醒事項 <span class="cnt" id="remCnt"></span><button class="clear-done" id="clearRemDone">清除已完成</button></div>
+    <div id="remList"></div>
+  </div>
+  <div class="sec">
+    <div class="sec-title">備忘錄 <span class="cnt" id="noteCnt"></span><button class="clear-done" id="clearNoteDone">清除已完成</button></div>
+    <div id="noteList"></div>
+  </div>
+
+  <button class="btn settings-btn" id="settingsBtn">⚙ 資料與提醒設定</button>
+  <div class="settings-panel" id="settingsPanel">
+    <div class="settings-title">資料管理</div>
+    <div class="data-actions">
+      <button class="btn" id="shareBackupBtn">📤 備份 / 分享</button>
+      <button class="btn" id="importBtn">📥 匯入備份</button>
+    </div>
+    <input class="hidden-file" type="file" id="importFile" accept=".json,application/json">
+
+    <div class="settings-title" style="margin-top:18px;">背景提醒</div>
+    <button class="btn" id="pushBtn" style="width:100%;min-height:44px;">🔔 開啟背景提醒（鎖定畫面也會響）</button>
+    <div class="backup-hint">
+      iPhone 需先「加入主畫面」並從主畫面圖示開啟。背景通知使用 iOS 系統通知音，
+      到期後若沒點開，會每分鐘重複提醒，最多 4 次。
+    </div>
+
+    <div class="settings-title" style="margin-top:18px;">與電腦同步備忘錄</div>
+    <button class="btn" id="syncBtn" data-on="0" style="width:100%;min-height:44px;">🔄 開啟與電腦同步</button>
+    <div id="syncBox" style="display:none;margin-top:10px;">
+      <div class="backup-hint" id="syncState" style="margin-top:0;"></div>
+      <div class="settings-row">
+        <label for="syncToken">同步金鑰</label>
+        <input id="syncToken" readonly style="flex:1;min-width:0;font-size:12px;padding:8px;border:1px solid #ccc;border-radius:8px;">
+        <button class="btn" id="syncCopyBtn" style="padding:8px 12px;">複製</button>
+      </div>
+      <button class="btn" id="syncNowBtn" style="width:100%;min-height:40px;margin-top:6px;">立即同步</button>
+    </div>
+    <div class="backup-hint">
+      開啟後，提醒與備忘錄會存到你自己的 Cloudflare 帳號，並和電腦小工具雙向同步。
+      金鑰等同密碼，只貼到你自己的電腦，不要公開。
+    </div>
+
+    <div class="settings-title" style="margin-top:18px;">Google 日曆帳號</div>
+    <div id="gcalAcctList"></div>
+    <input class="acct-input" id="gcalLabel" placeholder="名稱（選填，例如：私人、公務）" autocomplete="off">
+    <input class="acct-input" id="gcalEmail" type="email" inputmode="email" placeholder="Google 帳號 Email" autocomplete="off" autocapitalize="off">
+    <button class="btn" id="gcalAddBtn" style="width:100%;min-height:42px;margin-top:8px;">＋ 新增帳號</button>
+    <div class="settings-row">
+      <label for="gcalAsk">每次都詢問要加入哪個帳號</label>
+      <input type="checkbox" id="gcalAsk" checked>
+    </div>
+    <div class="backup-hint">
+      提醒旁的日曆按鈕會開啟 Google 日曆的新增頁面（已填好標題與時間），按「儲存」才會寫入。
+      帳號需已在這支手機的瀏覽器登入；若手機裝了 Google 日曆 App，有時會直接用 App 目前的帳號。
+    </div>
+
+    <div class="settings-title" style="margin-top:18px;">提醒音量</div>
+    <div class="settings-row">
+      <label for="volumeRange">音量</label>
+      <input type="range" id="volumeRange" min="0.05" max="1" step="0.05" value="0.5">
+      <span class="volume-value" id="volumeValue">50%</span>
+    </div>
+    <button class="btn" id="testSoundBtn" style="width:100%;min-height:40px;margin-top:6px;">▶ 試聽響鈴</button>
+    <div class="backup-hint">
+      iPhone 聽不到聲音時請檢查：側邊靜音開關、手機音量、App 要在前景（開著畫面）。
+      App 在背景或鎖定時，響鈴是由系統通知音負責，請到「設定 → 通知 → 小秘書」確認「聲音」已開啟。
+    </div>
+    <div class="backup-hint">
+      備份檔可以透過 LINE、AirDrop、訊息、Email 或雲端硬碟傳給另一支手機，再使用「匯入備份」。
+      匯入時可選擇「合併」或「完全取代」。
+    </div>
+  </div>
+
+  <div class="modal-backdrop" id="noteEditModal">
+    <div class="modal">
+      <h3>修改備忘錄</h3>
+      <textarea id="noteEditText" maxlength="2000"></textarea>
+      <div class="modal-actions">
+        <button class="btn" id="noteEditSave" style="background:#1a1a1a;color:#fff;">儲存</button>
+        <button class="btn" id="noteEditCancel">取消</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="modal-backdrop" id="gcalModal">
+    <div class="modal">
+      <h3>加到 Google 日曆</h3>
+      <p id="gcalSummary"></p>
+      <div class="modal-actions" id="gcalChoices"></div>
+      <div class="modal-actions" style="margin-top:8px;"><button class="btn" id="gcalCancelBtn">取消</button></div>
+    </div>
+  </div>
+
+  <div class="modal-backdrop" id="importModal">
+    <div class="modal">
+      <h3>匯入備份</h3>
+      <p id="importSummary">請選擇匯入方式。</p>
+      <div class="modal-actions">
+        <button class="btn" id="mergeImportBtn">合併到目前資料</button>
+        <button class="btn btn-danger" id="replaceImportBtn">完全取代目前資料</button>
+        <button class="btn" id="cancelImportBtn">取消</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="hint">小秘書說明：資料預設只保存在這台裝置上（若開啟「與電腦同步」，則會同步到你自己的 Cloudflare 空間）。可使用「資料與提醒設定」備份、分享或匯入資料。「提醒」到時間會變紅色並發出柔和提示音。安卓手機若無法網頁語音輸入，請直接使用鍵盤上的麥克風圖示。</div>
+</div>
+
+<button id="stopAlarmBtn">停止響鈴</button>
+
+<script>
+(function(){
+  var LS_KEY='kimi_secretary_v1';
+  var state={reminders:[],notes:[]};
+  try{var s=JSON.parse(localStorage.getItem(LS_KEY));if(s)state=s;}catch(e){}
+  
+  function save(){stampAll();try{localStorage.setItem(LS_KEY,JSON.stringify(state));}catch(e){} pushSync(); syncSoon();}
+  
+  var $=function(id){return document.getElementById(id);};
+  
+  function setStatus(s, isError){
+    var el = $('status');
+    el.textContent=s;
+    if(isError) el.classList.add('warning');
+    else el.classList.remove('warning');
+  }
+
+  var isAndroid = /Android/i.test(navigator.userAgent);
+
+  // --- 背景推播（Web Push）---
+  // 部署完 Cloudflare Worker 後，把這兩行改成你自己的
+  var PUSH_API = 'https://secretary-push.arena-yang.workers.dev';
+  var VAPID_PUBLIC_KEY = 'BBJoREoXdahN6Yz8m-tT5k8_tl5swOr95xfvRkrOOVAZjNT6P1PKpYuTqp4saYYXxIqni6UFnfl7jopGCFtNdiQ';
+
+  var PUSH_FLAG = 'secretary_push_on';
+  var PUSH_TOKEN = 'secretary_push_token';
+  var pushTimer = null;
+
+  function pushSupported(){
+    return 'serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window;
+  }
+  function isStandalone(){
+    return window.navigator.standalone === true || window.matchMedia('(display-mode: standalone)').matches;
+  }
+  function getToken(){
+    var t = localStorage.getItem(PUSH_TOKEN);
+    if (!t){
+      var a = new Uint8Array(24); crypto.getRandomValues(a);
+      t = Array.prototype.map.call(a, function(b){return ('0'+b.toString(16)).slice(-2);}).join('');
+      localStorage.setItem(PUSH_TOKEN, t);
+    }
+    return t;
+  }
+  function b64uToU8(b){
+    var p = '='.repeat((4 - b.length % 4) % 4);
+    var r = atob((b + p).replace(/-/g,'+').replace(/_/g,'/'));
+    var o = new Uint8Array(r.length);
+    for (var i=0;i<r.length;i++) o[i]=r.charCodeAt(i);
+    return o;
+  }
+
+
+  // --- 與電腦同步備忘錄（經由同一個 Cloudflare Worker）---
+  // 每筆資料用 upd（最後修改時間）比較，較新者勝；刪除以「刪除標記」同步給其他裝置。
+  var SYNC_FLAG = 'secretary_sync_on';
+  var SYNC_META = 'secretary_sync_meta';
+  var syncBusy = false, syncTimer = null, syncLastMsg = '';
+
+  function syncOn(){ return localStorage.getItem(SYNC_FLAG) === '1'; }
+  function loadMeta(){
+    try{
+      var m = JSON.parse(localStorage.getItem(SYNC_META));
+      if (m && m.shadow && m.tombs) return m;
+    }catch(e){}
+    return {since:0, sent:0, shadow:{}, tombs:[]};
+  }
+  function saveMeta(m){ try{ localStorage.setItem(SYNC_META, JSON.stringify(m)); }catch(e){} }
+  function sigOf(kind, x){
+    return kind + '|' + JSON.stringify([x.text, kind==='reminder'?x.due:0, !!x.done, !!x.ackd]);
+  }
+  // 比對上次同步時的樣子：有變動的補上 upd、不見的記成刪除標記
+  function stampAll(){
+    if (!syncOn()) return;
+    var meta = loadMeta(), now = Date.now(), seen = {};
+    [['reminder', state.reminders], ['note', state.notes]].forEach(function(p){
+      p[1].forEach(function(x){
+        var k = String(x.id), sg = sigOf(p[0], x);
+        seen[k] = 1;
+        if (meta.shadow[k] !== sg){
+          if (meta.shadow[k] === undefined && x.upd) { /* 從別處帶來、已有時間戳 */ }
+          else x.upd = (meta.shadow[k] === undefined && typeof x.id === 'number' && x.id < now) ? Math.max(x.upd||0, x.id) : now;
+          meta.shadow[k] = sg;
+          meta.tombs = meta.tombs.filter(function(t){ return t.id !== k; });
+        }
+        if (!x.upd) x.upd = (typeof x.id === 'number' ? x.id : now);
+      });
+    });
+    Object.keys(meta.shadow).forEach(function(k){
+      if (!seen[k]){
+        meta.tombs.push({id:k, upd:now});
+        delete meta.shadow[k];
+      }
+    });
+    saveMeta(meta);
+  }
+  function findLocal(k){
+    var i, l = [state.reminders, state.notes];
+    for (var a=0; a<2; a++) for (i=0; i<l[a].length; i++) if (String(l[a][i].id) === k) return {list:l[a], idx:i, item:l[a][i]};
+    return null;
+  }
+  // 套用其他裝置傳來的變更（回傳是否有改動）
+  function applyRemote(list, meta){
+    var changed = false;
+    list.forEach(function(r){
+      var k = String(r.id), rupd = +r.upd || 0, loc = findLocal(k);
+      var tomb = meta.tombs.filter(function(t){ return t.id === k; })[0];
+      if (r.deleted){
+        if (loc && (loc.item.upd||0) < rupd){ loc.list.splice(loc.idx, 1); delete meta.shadow[k]; changed = true; }
+        return;
+      }
+      if (loc && (loc.item.upd||0) >= rupd) return;
+      if (tomb && tomb.upd >= rupd) return;
+      var n;
+      if (r.kind === 'reminder') n = {id:+r.id, text:r.text, due:+r.due, done:!!r.done, ackd:!!r.ackd, upd:rupd};
+      else n = {id:+r.id, text:r.text, done:!!r.done, upd:rupd};
+      if (!isFinite(n.id)) return;
+      var target = (r.kind === 'reminder') ? state.reminders : state.notes;
+      if (loc){
+        if (loc.list === target) target[loc.idx] = n;
+        else { loc.list.splice(loc.idx, 1); target.unshift(n); }
+      } else target.unshift(n);
+      meta.tombs = meta.tombs.filter(function(t){ return t.id !== k; });
+      meta.shadow[k] = sigOf(r.kind === 'reminder' ? 'reminder' : 'note', n);
+      changed = true;
+    });
+    return changed;
+  }
+  async function itemsSync(){
+    if (!syncOn() || syncBusy || !navigator.onLine) return;
+    syncBusy = true;
+    try{
+      for (var round=0; round<5; round++){
+        stampAll();
+        var meta = loadMeta();
+        var out = [];
+        [['reminder', state.reminders], ['note', state.notes]].forEach(function(p){
+          p[1].forEach(function(x){
+            if ((x.upd||0) > meta.sent) out.push({id:String(x.id), kind:p[0], text:x.text, due:p[0]==='reminder'?x.due:0,
+              done:!!x.done, ackd:!!x.ackd, deleted:false, upd:x.upd});
+          });
+        });
+        meta.tombs.forEach(function(t){
+          if (t.upd > meta.sent) out.push({id:t.id, kind:'note', text:'', due:0, done:false, ackd:false, deleted:true, upd:t.upd});
+        });
+        out.sort(function(a,b){ return a.upd - b.upd; });
+        out = out.slice(0, 200);
+        var res = await fetch(PUSH_API + '/api/items/sync', {
+          method:'POST', headers:{'Content-Type':'application/json'},
+          body: JSON.stringify({token:getToken(), since:meta.since, items:out})
+        });
+        var j = await res.json();
+        if (!res.ok || !j.ok) throw new Error(j && j.error ? j.error : ('HTTP ' + res.status));
+        meta = loadMeta();               // stampAll 之後可能已更新，重新讀取再套用
+        var changed = applyRemote(j.items || [], meta);
+        if (out.length) meta.sent = Math.max(meta.sent, out[out.length-1].upd);
+        meta.tombs = meta.tombs.filter(function(t){ return t.upd > meta.sent; });
+        meta.since = j.more ? j.next : Math.max(0, j.now - 10000);
+        saveMeta(meta);
+        if (changed){
+          try{ localStorage.setItem(LS_KEY, JSON.stringify(state)); }catch(e){}
+          render();
+        }
+        if (!j.more && out.length < 200) break;
+      }
+      syncLastMsg = '已同步 ' + pad(new Date().getHours()) + ':' + pad(new Date().getMinutes());
+    }catch(e){
+      syncLastMsg = '同步失敗：' + (e && e.message ? e.message : e);
+    }finally{
+      syncBusy = false;
+      updateSyncUI();
+    }
+  }
+  function syncSoon(){
+    if (!syncOn()) return;
+    clearTimeout(syncTimer);
+    syncTimer = setTimeout(function(){ itemsSync().then(function(){ pushSync(); }); }, 1500);
+  }
+  function updateSyncUI(){
+    var on = syncOn(), b = $('syncBtn'); if (!b) return;
+    b.textContent = on ? '⏹ 關閉與電腦同步' : '🔄 開啟與電腦同步';
+    b.setAttribute('data-on', on ? '1' : '0');
+    $('syncBox').style.display = on ? 'block' : 'none';
+    $('syncToken').value = on ? getToken() : '';
+    $('syncState').textContent = syncLastMsg || (on ? '尚未同步' : '');
+  }
+  setInterval(function(){
+    if (document.visibilityState === 'visible') itemsSync().then(function(){ pushSync(); });
+  }, 60000);
+
+  // 把「尚未完成、尚未確認」的提醒同步給伺服器（有變動 800ms 後才送，避免狂送）
+  function pushSync(force){
+    if (localStorage.getItem(PUSH_FLAG) !== '1') return;
+    clearTimeout(pushTimer);
+    pushTimer = setTimeout(function(){ doPushSync(); }, force ? 0 : 800);
+  }
+  async function doPushSync(){
+    try{
+      var reg = await navigator.serviceWorker.ready;
+      var sub = await reg.pushManager.getSubscription();
+      if (!sub) return;
+      var floor = Date.now() - 86400000;
+      var list = state.reminders.filter(function(x){
+        return !x.done && !x.ackd && x.due > floor;
+      }).sort(function(a,b){return a.due-b.due;}).slice(0,50).map(function(x){
+        return {id:String(x.id), due:x.due, text:x.text};
+      });
+      await fetch(PUSH_API + '/api/sync', {
+        method:'POST',
+        headers:{'Content-Type':'application/json'},
+        body: JSON.stringify({token:getToken(), subscription:sub.toJSON(), reminders:list})
+      });
+    }catch(e){ /* 離線：下次 save() 或回到前景時會再補送 */ }
+  }
+
+  async function enablePush(){
+    if (!pushSupported()){
+      setStatus('這個瀏覽器不支援背景推播。iPhone 需 iOS 16.4 以上。', true); return;
+    }
+    if (!isStandalone() && /iPhone|iPad/i.test(navigator.userAgent)){
+      setStatus('請先用 Safari「分享 → 加入主畫面」，從主畫面圖示開啟後再啟用。', true); return;
+    }
+    try{
+      var perm = await Notification.requestPermission();   // 必須由按鈕點擊直接觸發
+      if (perm !== 'granted'){ setStatus('通知權限未允許，請到 iPhone「設定 → 通知 → 小秘書」開啟。', true); return; }
+      var reg = await navigator.serviceWorker.ready;
+      var sub = await reg.pushManager.getSubscription();
+      if (!sub){
+        sub = await reg.pushManager.subscribe({
+          userVisibleOnly:true,
+          applicationServerKey:b64uToU8(VAPID_PUBLIC_KEY)
+        });
+      }
+      localStorage.setItem(PUSH_FLAG,'1');
+      await doPushSync();
+      setStatus('背景提醒已開啟，App 關閉或鎖定後也會通知。', false);
+    }catch(e){
+      setStatus('開啟失敗：' + (e && e.message ? e.message : e), true);
+    }
+    updatePushUI();
+  }
+  async function disablePush(){
+    try{
+      var reg = await navigator.serviceWorker.ready;
+      var sub = await reg.pushManager.getSubscription();
+      if (sub) await sub.unsubscribe();
+      await fetch(PUSH_API + '/api/unsubscribe', {
+        method:'POST', headers:{'Content-Type':'application/json'},
+        body: JSON.stringify({token:getToken()})
+      }).catch(function(){});
+    }catch(e){}
+    localStorage.removeItem(PUSH_FLAG);
+    setStatus('背景提醒已關閉。', false);
+    updatePushUI();
+  }
+  function updatePushUI(){
+    var on = localStorage.getItem(PUSH_FLAG) === '1' && 'Notification' in window && Notification.permission === 'granted';
+    var b = $('pushBtn'); if (!b) return;
+    b.textContent = on ? '🔕 關閉背景提醒' : '🔔 開啟背景提醒（鎖定畫面也會響）';
+    b.setAttribute('data-on', on ? '1' : '0');
+  }
+  // 回到前景：關掉殘留通知、補同步
+  function onForeground(){
+    if (document.visibilityState !== 'visible') return;
+    try{
+      navigator.serviceWorker.ready.then(function(reg){
+        return reg.getNotifications();
+      }).then(function(list){ list.forEach(function(n){n.close();}); }).catch(function(){});
+    }catch(e){}
+    itemsSync().then(function(){ pushSync(true); });
+  }
+  document.addEventListener('visibilitychange', onForeground);
+
+  // --- 音效引擎 ---
+  var audioCtx = null;
+  var alarmVolume = 0.5;
+  function initAudio() {
+    if (audioCtx) {
+      try { if (audioCtx.state === 'suspended') audioCtx.resume(); } catch(e) {}
+      return;
+    }
+    try {
+      // iOS 17+ / WebKit：優先使用 playback audio session。
+      if ('audioSession' in navigator && navigator.audioSession) {
+        try { navigator.audioSession.type = 'playback'; } catch(e) {}
+      }
+      var AudioContext = window.AudioContext || window.webkitAudioContext;
+      audioCtx = new AudioContext();
+      try { if (audioCtx.state === 'suspended') audioCtx.resume(); } catch(e) {}
+    } catch(e) { console.log('音訊不支援', e); }
+  }
+
+  function resumeAudio() {
+    if (!audioCtx) return;
+    try {
+      if (audioCtx.state === 'suspended' || audioCtx.state === 'interrupted') audioCtx.resume();
+    } catch(e) {}
+  }
+
+  document.addEventListener('visibilitychange', function(){
+    if (document.visibilityState === 'visible') resumeAudio();
+  });
+  window.addEventListener('pageshow', resumeAudio);
+  window.addEventListener('focus', resumeAudio);
+
+  var ALARM_NOTES = [
+    { f: 950, t: 0.00, d: 0.18 }, { f: 950, t: 0.22, d: 0.18 },
+    { f: 700, t: 0.44, d: 0.18 }, { f: 700, t: 0.66, d: 0.18 },
+    { f: 950, t: 0.88, d: 0.18 }, { f: 700, t: 1.10, d: 0.35 }
+  ];
+
+  // Web Audio 版（桌機 / 一般情況）
+  function playWebBeep() {
+    if (!audioCtx) return;
+    if (audioCtx.state === 'suspended') audioCtx.resume();
+    var now = audioCtx.currentTime;
+    ALARM_NOTES.forEach(function(n) {
+      var osc = audioCtx.createOscillator();
+      var gain = audioCtx.createGain();
+      osc.type = 'triangle';
+      osc.frequency.setValueAtTime(n.f, now + n.t);
+      osc.connect(gain);
+      gain.connect(audioCtx.destination);
+      gain.gain.setValueAtTime(0, now + n.t);
+      gain.gain.linearRampToValueAtTime(alarmVolume, now + n.t + 0.01);
+      gain.gain.setValueAtTime(alarmVolume, now + n.t + n.d - 0.02);
+      gain.gain.linearRampToValueAtTime(0, now + n.t + n.d);
+      osc.start(now + n.t);
+      osc.stop(now + n.t + n.d + 0.02);
+    });
+  }
+
+  // HTML <audio> 版：iPhone 靜音開關不會擋；音量要直接做進音檔（iOS 不支援 audio.volume）
+  var alarmAudio = null, htmlUnlocked = false, wavUrl = null;
+  function buildAlarmWav(vol) {
+    var sr = 22050, len = Math.floor(sr * 1.6);
+    var buf = new ArrayBuffer(44 + len * 2), v = new DataView(buf);
+    function w(o, str) { for (var i = 0; i < str.length; i++) v.setUint8(o + i, str.charCodeAt(i)); }
+    w(0, 'RIFF'); v.setUint32(4, 36 + len * 2, true); w(8, 'WAVEfmt ');
+    v.setUint32(16, 16, true); v.setUint16(20, 1, true); v.setUint16(22, 1, true);
+    v.setUint32(24, sr, true); v.setUint32(28, sr * 2, true); v.setUint16(32, 2, true); v.setUint16(34, 16, true);
+    w(36, 'data'); v.setUint32(40, len * 2, true);
+    for (var i = 0; i < len; i++) {
+      var t = i / sr, a = 0;
+      for (var k = 0; k < ALARM_NOTES.length; k++) {
+        var n = ALARM_NOTES[k];
+        if (t >= n.t && t < n.t + n.d) {
+          var d = t - n.t, env = Math.max(0, Math.min(1, d / 0.01, (n.d - d) / 0.02));
+          a = env * (2 / Math.PI) * Math.asin(Math.sin(2 * Math.PI * n.f * t));
+          break;
+        }
+      }
+      v.setInt16(44 + i * 2, Math.max(-1, Math.min(1, a * vol)) * 32767, true);
+    }
+    return new Blob([buf], { type: 'audio/wav' });
+  }
+  function setAlarmSrc(vol) {
+    if (!alarmAudio) return;
+    if (wavUrl) { try { URL.revokeObjectURL(wavUrl); } catch(e) {} }
+    wavUrl = URL.createObjectURL(buildAlarmWav(vol));
+    alarmAudio.src = wavUrl;
+    try { alarmAudio.load(); } catch(e) {}
+  }
+  // iOS 規定：第一次發聲必須由「點一下」觸發。App 開著期間點任何地方都會解鎖。
+  function unlockAudio(cb) {
+    initAudio();
+    if (htmlUnlocked) { if (cb) cb(); return; }
+    if (!alarmAudio) {
+      try {
+        alarmAudio = new Audio();
+        alarmAudio.preload = 'auto';
+        alarmAudio.setAttribute('playsinline', '');
+        setAlarmSrc(0); // 先用無聲音檔解鎖，不會有「啵」一聲
+        var p = alarmAudio.play();
+        if (p && p.then) {
+          p.then(function(){
+            alarmAudio.pause();
+            htmlUnlocked = true;
+            setAlarmSrc(alarmVolume);
+            if (alarmActive) playAlarmBeep();
+            if (cb) cb();
+          }).catch(function(){ if (cb) cb(); });
+        } else if (cb) cb();
+      } catch(e) { if (cb) cb(); }
+    } else if (cb) cb();
+  }
+  ['touchend', 'pointerdown', 'click', 'keydown'].forEach(function(ev){
+    document.addEventListener(ev, function(){ unlockAudio(); }, { passive: true });
+  });
+
+  function playAlarmBeep() {
+    if (htmlUnlocked && alarmAudio) {
+      try {
+        alarmAudio.currentTime = 0;
+        var p = alarmAudio.play();
+        if (p && p.catch) p.catch(function(){ playWebBeep(); });
+        return;
+      } catch(e) {}
+    }
+    playWebBeep();
+  }
+
+
+  // --- 設定 / 備份資料 ---
+  var SETTINGS_KEY='kimi_secretary_settings_v1';
+  try {
+    var savedSettings = JSON.parse(localStorage.getItem(SETTINGS_KEY));
+    if (savedSettings && savedSettings.v === 2 && typeof savedSettings.alarmVolume === 'number') {
+      alarmVolume = Math.max(0.05, Math.min(1, savedSettings.alarmVolume));
+    }
+  } catch(e) {}
+
+  function saveSettings(){
+    try {
+      localStorage.setItem(SETTINGS_KEY, JSON.stringify({
+        v: 2, alarmVolume: alarmVolume
+      }));
+    } catch(e) {}
+  }
+
+  function makeBackupData(){
+    return {
+      format: 'kimi-secretary-backup',
+      version: 1,
+      exportedAt: new Date().toISOString(),
+      reminders: state.reminders,
+      notes: state.notes
+    };
+  }
+
+  function downloadBackup(){
+    var json = JSON.stringify(makeBackupData(), null, 2);
+    var stamp = new Date();
+    var filename =
+      '小秘書備份_' +
+      stamp.getFullYear() +
+      String(stamp.getMonth()+1).padStart(2,'0') +
+      String(stamp.getDate()).padStart(2,'0') + '.json';
+
+    var blob = new Blob([json], {type:'application/json;charset=utf-8'});
+    var url = URL.createObjectURL(blob);
+    var a = document.createElement('a');
+    a.href = url;
+    a.download = filename;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    setTimeout(function(){ URL.revokeObjectURL(url); }, 1000);
+  }
+
+  var pendingImport = null;
+
+  function validateImportData(data){
+    if (!data || !Array.isArray(data.reminders) || !Array.isArray(data.notes)) {
+      throw new Error('備份格式不正確');
+    }
+
+    data.reminders.forEach(function(x){
+      if (!x || typeof x.id !== 'number' || typeof x.text !== 'string' ||
+          typeof x.due !== 'number' || typeof x.done !== 'boolean') {
+        throw new Error('提醒資料格式不正確');
+      }
+    });
+
+    data.notes.forEach(function(x){
+      if (!x || typeof x.id !== 'number' || typeof x.text !== 'string' ||
+          typeof x.done !== 'boolean') {
+        throw new Error('備忘錄資料格式不正確');
+      }
+    });
+
+    return {
+      reminders: data.reminders,
+      notes: data.notes
+    };
+  }
+
+  function mergeData(imported){
+    var reminderIds = {};
+    var noteIds = {};
+
+    state.reminders.forEach(function(x){ reminderIds[String(x.id)] = true; });
+    state.notes.forEach(function(x){ noteIds[String(x.id)] = true; });
+
+    imported.reminders.forEach(function(x){
+      if (!reminderIds[String(x.id)]) state.reminders.push(x);
+    });
+
+    imported.notes.forEach(function(x){
+      if (!noteIds[String(x.id)]) state.notes.push(x);
+    });
+
+    save();
+    render();
+  }
+
+  function replaceData(imported){
+    state = {
+      reminders: imported.reminders,
+      notes: imported.notes
+    };
+    save();
+    render();
+  }
+
+  // --- 鬧鐘控制 ---
+  var alarmInterval = null;
+  var alarmStopTimer = null;
+  var alarmActive = false;
+
+  function startAlarm() {
+    if (alarmActive) return;
+    alarmActive = true;
+    resumeAudio();
+
+    if ('vibrate' in navigator) {
+      navigator.vibrate([500, 300, 500, 300, 500, 300, 500, 300, 500]);
+    }
+    if (!htmlUnlocked && !(audioCtx && audioCtx.state === 'running')) {
+      setStatus('⏰ 提醒時間到！若沒聽到聲音，請點一下螢幕啟用響鈴（iPhone 需要先點一下）。', true);
+    }
+    playAlarmBeep();
+    alarmInterval = setInterval(function(){
+      playAlarmBeep();
+      if ('vibrate' in navigator) {
+        navigator.vibrate([500, 300, 500]);
+      }
+    }, 3000);
+    alarmStopTimer = setTimeout(stopAlarm, 15000); // 15 秒後自動停止
+    $('stopAlarmBtn').classList.add('show');
+  }
+
+  function stopAlarm() {
+    alarmActive = false;
+    if (alarmInterval) { clearInterval(alarmInterval); alarmInterval = null; }
+    if (alarmStopTimer) { clearTimeout(alarmStopTimer); alarmStopTimer = null; }
+    if ('vibrate' in navigator) navigator.vibrate(0);
+    $('stopAlarmBtn').classList.remove('show');
+  }
+
+  $('stopAlarmBtn').addEventListener('click', function(){
+    stopAlarm();
+    setStatus('已停止響鈴。', false);
+  });
+
+
+  // --- 設定介面 ---
+  $('pushBtn').addEventListener('click', function(){
+    if (this.getAttribute('data-on') === '1') disablePush(); else enablePush();
+  });
+  $('syncBtn').addEventListener('click', function(){
+    if (syncOn()){
+      localStorage.removeItem(SYNC_FLAG);
+      syncLastMsg = '';
+      setStatus('已關閉與電腦同步（雲端上的備忘錄不會自動刪除）。', false);
+      updateSyncUI();
+    } else {
+      localStorage.setItem(SYNC_FLAG, '1');
+      syncLastMsg = '同步中…';
+      updateSyncUI();
+      itemsSync().then(function(){ pushSync(true); });
+    }
+  });
+  $('syncNowBtn').addEventListener('click', function(){
+    syncLastMsg = '同步中…'; updateSyncUI();
+    itemsSync().then(function(){ pushSync(true); });
+  });
+  $('syncCopyBtn').addEventListener('click', function(){
+    var t = getToken();
+    var done = function(){ setStatus('同步金鑰已複製，貼到電腦小工具的設定即可。', false); };
+    if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(t).then(done).catch(function(){ $('syncToken').select(); });
+    else { $('syncToken').select(); document.execCommand && document.execCommand('copy'); done(); }
+  });
+  updateSyncUI();
+  updatePushUI();
+  itemsSync().then(function(){ pushSync(true); });
+  $('gcalCancelBtn').addEventListener('click', closeGcalModal);
+  $('gcalModal').addEventListener('click', function(e){ if (e.target === $('gcalModal')) closeGcalModal(); });
+  $('gcalAddBtn').addEventListener('click', function(){
+    var email = $('gcalEmail').value.trim().toLowerCase(), label = $('gcalLabel').value.trim();
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)){ setStatus('請輸入正確的 Google 帳號 Email。', true); return; }
+    var g = loadG();
+    g.accounts = g.accounts.filter(function(a){ return a.email !== email; });
+    g.accounts.push({email:email, label:label});
+    saveG(g);
+    $('gcalEmail').value = ''; $('gcalLabel').value = '';
+    renderGcalSettings();
+    setStatus('已新增帳號：' + email, false);
+  });
+  $('gcalAsk').addEventListener('change', function(){ var g = loadG(); g.ask = $('gcalAsk').checked; saveG(g); });
+  renderGcalSettings();
+  $('settingsBtn').addEventListener('click', function(){
+    $('settingsPanel').classList.toggle('show');
+  });
+
+  function updateVolumeUI(){
+    var percent = Math.round(alarmVolume * 100);
+    $('volumeRange').value = alarmVolume.toFixed(2);
+    $('volumeValue').textContent = percent + '%';
+  }
+
+  $('volumeRange').addEventListener('input', function(){
+    alarmVolume = parseFloat(this.value);
+    updateVolumeUI();
+    saveSettings();
+  });
+  $('volumeRange').addEventListener('change', function(){
+    if (htmlUnlocked) setAlarmSrc(alarmVolume);   // 音量做進音檔，放開滑桿後重新產生
+    unlockAudio(function(){ playAlarmBeep(); });
+  });
+  $('testSoundBtn').addEventListener('click', function(){
+    unlockAudio(function(){ setAlarmSrc(alarmVolume); playAlarmBeep(); });
+  });
+
+  $('shareBackupBtn').addEventListener('click', async function(){
+    var json = JSON.stringify(makeBackupData(), null, 2);
+    var stamp = new Date();
+    var filename =
+      '小秘書備份_' +
+      stamp.getFullYear() +
+      String(stamp.getMonth()+1).padStart(2,'0') +
+      String(stamp.getDate()).padStart(2,'0') + '.json';
+
+    try {
+      var file = new File([json], filename, {
+        type:'application/json'
+      });
+
+      if (navigator.share && navigator.canShare && navigator.canShare({files:[file]})) {
+        await navigator.share({
+          title:'小秘書備份',
+          text:'小秘書備忘錄備份',
+          files:[file]
+        });
+        setStatus('已開啟手機分享功能。', false);
+      } else {
+        downloadBackup();
+        setStatus('已產生備份檔，請用手機的分享功能傳給另一支手機。', false);
+      }
+    } catch(e) {
+      if (e && e.name === 'AbortError') return;
+      downloadBackup();
+      setStatus('已產生備份檔。', false);
+    }
+  });
+
+  $('importBtn').addEventListener('click', function(){
+    $('importFile').click();
+  });
+
+  $('importFile').addEventListener('change', function(e){
+    var file = e.target.files && e.target.files[0];
+    if (!file) return;
+
+    var reader = new FileReader();
+
+    reader.onload = function(){
+      try {
+        var raw = JSON.parse(reader.result);
+        pendingImport = validateImportData(raw);
+
+        $('importSummary').textContent =
+          '這份備份包含 ' +
+          pendingImport.reminders.length + ' 筆提醒、' +
+          pendingImport.notes.length + ' 筆備忘錄。請選擇要合併或完全取代。';
+
+        $('importModal').classList.add('show');
+      } catch(err) {
+        pendingImport = null;
+        setStatus('匯入失敗：不是有效的小秘書備份檔。', true);
+      }
+
+      e.target.value = '';
+    };
+
+    reader.onerror = function(){
+      setStatus('無法讀取備份檔。', true);
+      e.target.value = '';
+    };
+
+    reader.readAsText(file);
+  });
+
+  $('mergeImportBtn').addEventListener('click', function(){
+    if (!pendingImport) return;
+    mergeData(pendingImport);
+    pendingImport = null;
+    $('importModal').classList.remove('show');
+    setStatus('匯入完成：已合併新資料，原本資料保留。', false);
+  });
+
+  $('replaceImportBtn').addEventListener('click', function(){
+    if (!pendingImport) return;
+    replaceData(pendingImport);
+    pendingImport = null;
+    $('importModal').classList.remove('show');
+    setStatus('匯入完成：目前資料已由備份取代。', false);
+  });
+
+  $('cancelImportBtn').addEventListener('click', function(){
+    pendingImport = null;
+    $('importModal').classList.remove('show');
+  });
+
+  $('importModal').addEventListener('click', function(e){
+    if (e.target === $('importModal')) {
+      pendingImport = null;
+      $('importModal').classList.remove('show');
+    }
+  });
+
+  updateVolumeUI();
+
+  // --- 時鐘 ---
+  var WEEK=['日','一','二','三','四','五','六'];
+  function pad(n){return String(n).padStart(2,'0');}
+  function fmtDate(d){return (d.getMonth()+1)+'/'+d.getDate()+' '+WEEK[d.getDay()]+' '+pad(d.getHours())+':'+pad(d.getMinutes());}
+  function tick(){
+    var n=new Date();
+    $('clock').textContent=pad(n.getHours())+':'+pad(n.getMinutes())+':'+pad(n.getSeconds());
+    $('dateTxt').textContent=n.getFullYear()+'年'+(n.getMonth()+1)+'月'+n.getDate()+'日';
+    $('weekTxt').textContent='星期'+WEEK[n.getDay()];
+    checkDue();
+  }
+  setInterval(tick,1000);
+
+  // --- 中文數字正規化 ---
+  function normalizeNumbers(text) {
+    text = text.replace(/十([一二兩两三四五六七八九])/g, function(m, c){
+      var d = {'一':1,'二':2,'兩':2,'两':2,'三':3,'四':4,'五':5,'六':6,'七':7,'八':8,'九':9}[c] || 0;
+      return String(10 + d);
+    });
+    text = text.replace(/十/g, '10');
+    text = text.replace(/([一二兩两三四五六七八九])[點点]/g, function(m, c){
+      var d = {'一':1,'二':2,'兩':2,'两':2,'三':3,'四':4,'五':5,'六':6,'七':7,'八':8,'九':9}[c] || 0;
+      return d + m.charAt(1);
+    });
+    return text;
+  }
+
+  // --- 解析自然語言時間 ---
+  // 支援：N分鐘後／半小時後／N小時後、今天／明天／後天／大後天、M月D日、M/D、YYYY年M月D日、上午／下午／晚上、N點／N:MM／N點半
+  var DATE_RE = /(?:(\d{4})\s*[年\/\-]\s*)?(\d{1,2})\s*(?:月|\/)\s*(\d{1,2})\s*[日號号]?/;
+  var CLOCK_RE = /\d{1,2}\s*(?:[點点]|[:：]\s*\d{1,2})/;
+  function parseTime(text, nowOverride){
+    var n=nowOverride?new Date(nowOverride):new Date();var t=new Date(n);var m;
+    if((m=text.match(/(\d+)\s*分鐘後/))){t.setMinutes(t.getMinutes()+parseInt(m[1],10));return t;}
+    if((m=text.match(/半小時後/))){t.setMinutes(t.getMinutes()+30);return t;}
+    if((m=text.match(/(\d+)\s*小時後/))){t.setHours(t.getHours()+parseInt(m[1],10));return t;}
+    var explicitDay=false, hasDate=false;
+    if((m=text.match(DATE_RE)) && parseInt(m[2],10)>=1 && parseInt(m[2],10)<=12 && parseInt(m[3],10)>=1 && parseInt(m[3],10)<=31){
+      var yr=m[1]?parseInt(m[1],10):n.getFullYear();
+      t=new Date(yr,parseInt(m[2],10)-1,parseInt(m[3],10),n.getHours(),n.getMinutes(),0,0);
+      var today0=new Date(n.getFullYear(),n.getMonth(),n.getDate());
+      if(!m[1] && new Date(t.getFullYear(),t.getMonth(),t.getDate())<today0) t.setFullYear(t.getFullYear()+1); // 今年已過 → 明年
+      explicitDay=true; hasDate=true;
+    }else if(text.indexOf('大後天')>-1||text.indexOf('大后天')>-1){t.setDate(t.getDate()+3);explicitDay=true;}
+    else if(text.indexOf('後天')>-1||text.indexOf('后天')>-1){t.setDate(t.getDate()+2);explicitDay=true;}
+    else if(text.indexOf('明天')>-1){t.setDate(t.getDate()+1);explicitDay=true;}
+    else if(text.indexOf('今天')>-1){explicitDay=true;}
+    var hour=null,min=0;
+    var hm=text.match(/(\d{1,2})\s*[點点:：]\s*(\d{1,2})?/);
+    if(hm){hour=parseInt(hm[1],10);if(hm[2])min=parseInt(hm[2],10);else if(/\d\s*[點点]\s*半/.test(text))min=30;}
+    if(hour===null){
+      if(/今晚|晚上/.test(text)){hour=19;min=0;}
+      else if(/中午/.test(text)){hour=12;min=0;}
+      else if(hasDate){hour=9;min=0;}      // 只有日期、沒講時間 → 預設早上 9 點
+      else return null;
+    }
+    if(/下午|晚上|今晚/.test(text)&&hour<12)hour+=12;
+    t.setHours(hour,min,0,0);
+    if(t<n&&!explicitDay)t.setDate(t.getDate()+1);
+    return t;
+  }
+
+  // 沒說「提醒我」，但同時有明確日期／今天明天後天 + 幾點 → 也視為要提醒的事
+  function looksTimed(text){
+    return CLOCK_RE.test(text) && (DATE_RE.test(text) || /今天|明天|後天|后天/.test(text));
+  }
+
+  function stripTimeWords(text){
+    return text.replace(/(請|幫我|記得)?提醒我/g,'')
+      .replace(/\d{4}\s*[年\/\-]\s*\d{1,2}\s*(?:月|\/)\s*\d{1,2}\s*[日號号]?/g,'')
+      .replace(/\d{1,2}\s*(?:月|\/)\s*\d{1,2}\s*[日號号]?/g,'')
+      .replace(/(大後天|大后天|後天|后天|明天|今天|今晚|早上|上午|中午|下午|晚上)/g,'')
+      .replace(/\d{1,2}\s*[點点:：]\s*\d{0,2}\s*(分|半)?/g,'')
+      .replace(/\d+\s*(分鐘|小時)後/g,'').trim();
+  }
+
+  // --- 新增待辦事項 ---
+  function add(text){
+    text = (text||'').trim();
+    if(!text) return;
+    
+    var normalized = normalizeNumbers(text);
+    var isRem = /提醒我|提醒|記得提醒|鬧鐘|闹钟|叫我/.test(normalized) || looksTimed(normalized);
+    
+    if(isRem){
+      var due = parseTime(normalized);
+      var title = stripTimeWords(normalized) || '提醒';
+      if(!due){
+        var defaultDue = new Date(Date.now() + 24*60*60*1000);
+        defaultDue.setMinutes(0,0,0);
+        state.reminders.unshift({id:Date.now(), text:title, due:defaultDue.getTime(), done:false});
+        setStatus('沒聽到明確時間，已預設為 24 小時後提醒：'+title, false);
+      }else{
+        state.reminders.unshift({id:Date.now(), text:title, due:due.getTime(), done:false});
+        setStatus('好的，已設定提醒：'+title+'（'+fmtDate(due)+'）', false);
+      }
+    }else{
+      var noteTitle = normalized.replace(/^(請|幫我)?(記下|記得|記住|幫我記)/,'').trim();
+      state.notes.unshift({id:Date.now(), text:noteTitle, done:false});
+      setStatus('好的，已記在備忘錄', false);
+    }
+    save();render();
+  }
+
+  // --- 畫面渲染 ---
+  function esc(s){var d=document.createElement('div');d.textContent=s;return d.innerHTML;}
+  var DEL='<button class="del" aria-label="刪除"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M4 7h16"/><path d="M9 7V5a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2"/><path d="M6 7l1 13a1 1 0 0 0 1 1h8a1 1 0 0 0 1-1l1-13"/></svg></button>';
+  
+  var GCAL='<button class="gcal" aria-label="加到 Google 日曆"><svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3.5" y="5" width="17" height="15" rx="2"/><path d="M3.5 10h17"/><path d="M8 3v4"/><path d="M16 3v4"/><path d="M12 13v5"/><path d="M9.5 15.5h5"/></svg></button>';
+  var EDIT='<button class="edit" aria-label="修改"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20h4L19 9l-4-4L4 16z"/><path d="M13.5 6.5l4 4"/></svg></button>';
+  function rowHTML(item,isRem){
+    if(isRem){
+      var diff=item.due-Date.now();
+      var dueCls=(!item.done&&diff<=0)?' due':'';
+      var label;
+      if(item.done)label='已完成';
+      else if(diff<=0)label='時間到！';
+      else if(diff<3600000)label=Math.ceil(diff/60000)+' 分鐘後';
+      else if(diff<86400000)label=Math.round(diff/3600000)+' 小時後 · '+fmtDate(new Date(item.due));
+      else label=fmtDate(new Date(item.due));
+      return '<div class="row'+dueCls+(item.done?' done':'')+'" data-id="'+item.id+'"><input type="checkbox" class="cbx" '+(item.done?'checked':'')+'><div class="body"><div class="txt">'+esc(item.text)+'</div><div class="meta">'+label+'</div></div>'+GCAL+DEL+'</div>';
+    }
+    return '<div class="row'+(item.done?' done':'')+'" data-id="'+item.id+'"><input type="checkbox" class="cbx" '+(item.done?'checked':'')+'><div class="body"><div class="txt note-txt">'+esc(item.text)+'</div></div>'+EDIT+DEL+'</div>';
+  }
+  
+  // --- 修改備忘錄 ---
+  var editingNoteId=null;
+  function openNoteEdit(id){
+    var n=state.notes.filter(function(x){return x.id===id;})[0];
+    if(!n) return;
+    editingNoteId=id;
+    $('noteEditText').value=n.text;
+    $('noteEditModal').classList.add('show');
+    setTimeout(function(){var t=$('noteEditText');t.focus();t.setSelectionRange(t.value.length,t.value.length);},50);
+  }
+  function closeNoteEdit(){
+    editingNoteId=null;
+    $('noteEditModal').classList.remove('show');
+  }
+  function saveNoteEdit(){
+    var v=$('noteEditText').value.trim();
+    if(!v){ setStatus('內容不能是空白；若要移除請按刪除。', true); return; }
+    var n=state.notes.filter(function(x){return x.id===editingNoteId;})[0];
+    if(!n){ closeNoteEdit(); setStatus('這筆備忘錄已不存在（可能已在其他裝置刪除）。', true); return; }
+    if(n.text!==v){ n.text=v; save(); render(); setStatus('備忘錄已修改', false); }
+    closeNoteEdit();
+  }
+  $('noteEditSave').addEventListener('click',saveNoteEdit);
+  $('noteEditCancel').addEventListener('click',closeNoteEdit);
+  $('noteEditModal').addEventListener('click',function(e){ if(e.target===$('noteEditModal')) closeNoteEdit(); });
+
+  // --- 清除已完成 ---
+  function clearDone(which){
+    var isRem = which==='rem';
+    var list = isRem ? state.reminders : state.notes;
+    var n = list.filter(function(x){return x.done;}).length;
+    if(!n) return;
+    if(!confirm('要刪除全部 '+n+' 筆已完成的'+(isRem?'提醒':'備忘錄')+'嗎？')) return;
+    if(isRem) state.reminders = state.reminders.filter(function(x){return !x.done;});
+    else state.notes = state.notes.filter(function(x){return !x.done;});
+    save(); render(); setStatus('已清除 '+n+' 筆已完成項目', false);
+  }
+  $('clearRemDone').addEventListener('click', function(){ clearDone('rem'); });
+  $('clearNoteDone').addEventListener('click', function(){ clearDone('note'); });
+
+  function render(){
+    var r=state.reminders,nt=state.notes;
+    $('remCnt').textContent=r.length?'（未完成 '+r.filter(function(x){return !x.done}).length+'）':'';
+    $('noteCnt').textContent=nt.length?'（共 '+nt.length+' 筆）':'';
+    $('clearRemDone').classList.toggle('show', r.some(function(x){return x.done;}));
+    $('clearNoteDone').classList.toggle('show', nt.some(function(x){return x.done;}));
+    $('remList').innerHTML=r.length?r.map(function(x){return rowHTML(x,true)}).join(''):'<div class="empty">還沒有提醒。可以說：「提醒我明天早上8點吃藥」</div>';
+    $('noteList').innerHTML=nt.length?nt.map(function(x){return rowHTML(x,false)}).join(''):'<div class="empty">還沒有備忘。可以說：「記得繳水費」</div>';
+    
+    Array.prototype.forEach.call(document.querySelectorAll('.row'),function(row){
+      var id=+row.getAttribute('data-id');
+      var isRem=!!row.querySelector('.meta');
+      row.querySelector('.cbx').addEventListener('change',function(){
+        var list=isRem?state.reminders:state.notes;
+        list.forEach(function(x){if(x.id===id){x.done=!x.done; if(!x.done && x.due>Date.now()) x.ackd=false;}});
+        save();render();
+      });
+      if(!isRem){
+        var openEdit=function(){openNoteEdit(id);};
+        var eb=row.querySelector('.edit'); if(eb) eb.addEventListener('click',openEdit);
+        var tx=row.querySelector('.note-txt'); if(tx) tx.addEventListener('click',openEdit);
+      }
+      var gb=row.querySelector('.gcal'); if(gb) gb.addEventListener('click',function(){ openGcal(id); });
+      row.querySelector('.del').addEventListener('click',function(){
+        state.reminders=state.reminders.filter(function(x){return x.id!==id});
+        state.notes=state.notes.filter(function(x){return x.id!==id});
+        save();render();setStatus('已刪除', false);
+      });
+    });
+  }
+
+  // --- 加到 Google 日曆（開啟已填好的新增頁面；可選擇帳號）---
+  var GCAL_KEY = 'secretary_gcal';
+  function loadG(){
+    try{
+      var g = JSON.parse(localStorage.getItem(GCAL_KEY));
+      if (g && Array.isArray(g.accounts)) return {accounts:g.accounts, last:g.last||'', ask:g.ask!==false};
+    }catch(e){}
+    return {accounts:[], last:'', ask:true};
+  }
+  function saveG(g){ try{ localStorage.setItem(GCAL_KEY, JSON.stringify(g)); }catch(e){} }
+  function p2(n){ return (n<10?'0':'')+n; }
+  function gcalStamp(d){
+    return d.getFullYear()+p2(d.getMonth()+1)+p2(d.getDate())+'T'+p2(d.getHours())+p2(d.getMinutes())+'00';
+  }
+  function gcalUrl(item, email){
+    var tz = 'Asia/Taipei';
+    try{ tz = Intl.DateTimeFormat().resolvedOptions().timeZone || tz; }catch(e){}
+    var q = ['action=TEMPLATE', 'text='+encodeURIComponent(item.text),
+      'dates='+gcalStamp(new Date(item.due))+'/'+gcalStamp(new Date(item.due+3600000)),
+      'details='+encodeURIComponent('由 AI 小秘書建立'), 'ctz='+encodeURIComponent(tz)];
+    if (email) q.push('authuser='+encodeURIComponent(email));
+    return 'https://calendar.google.com/calendar/render?'+q.join('&');
+  }
+  function openExternal(u){
+    var a = document.createElement('a');
+    a.href = u; a.target = '_blank'; a.rel = 'noopener';
+    document.body.appendChild(a); a.click(); document.body.removeChild(a);
+  }
+  function closeGcalModal(){ $('gcalModal').classList.remove('show'); }
+  function doGcal(item, email){
+    var g = loadG();
+    g.last = email || '';
+    saveG(g);
+    closeGcalModal();
+    openExternal(gcalUrl(item, email));
+    setStatus('已開啟 Google 日曆' + (email ? '（' + email + '）' : '') + '，請按「儲存」完成加入。', false);
+  }
+  function openGcal(id){
+    var item = null;
+    state.reminders.forEach(function(x){ if (x.id === id) item = x; });
+    if (!item) return;
+    var g = loadG();
+    if (!g.accounts.length){ doGcal(item, ''); return; }
+    var known = g.accounts.some(function(a){ return a.email === g.last; });
+    if (!g.ask && known){ doGcal(item, g.last); return; }
+    $('gcalSummary').textContent = item.text + '（' + fmtDate(new Date(item.due)) + '）';
+    var box = $('gcalChoices'); box.innerHTML = '';
+    var accts = g.accounts.slice().sort(function(a,b){ return (b.email===g.last) - (a.email===g.last); });
+    accts.forEach(function(a){
+      var b = document.createElement('button');
+      b.className = 'btn';
+      b.textContent = (a.email===g.last ? '★ ' : '') + (a.label ? a.label + '（' + a.email + '）' : a.email);
+      b.addEventListener('click', function(){ doGcal(item, a.email); });
+      box.appendChild(b);
+    });
+    var nb = document.createElement('button');
+    nb.className = 'btn';
+    nb.textContent = '不指定帳號（用瀏覽器目前登入的）';
+    nb.addEventListener('click', function(){ doGcal(item, ''); });
+    box.appendChild(nb);
+    $('gcalModal').classList.add('show');
+  }
+  function renderGcalSettings(){
+    var g = loadG(), box = $('gcalAcctList');
+    box.innerHTML = '';
+    if (!g.accounts.length){
+      box.innerHTML = '<div class="backup-hint" style="margin-top:0;">尚未新增帳號。沒有新增時，會用瀏覽器目前登入的 Google 帳號。</div>';
+    }
+    g.accounts.forEach(function(a, i){
+      var row = document.createElement('div');
+      row.className = 'acct-row';
+      var nm = document.createElement('div');
+      nm.className = 'acct-name';
+      nm.textContent = (a.label ? a.label + '　' : '') + a.email;
+      var del = document.createElement('button');
+      del.className = 'btn btn-danger';
+      del.textContent = '刪除';
+      del.addEventListener('click', function(){
+        var g2 = loadG(); g2.accounts.splice(i, 1);
+        if (g2.last === a.email) g2.last = '';
+        saveG(g2); renderGcalSettings();
+      });
+      row.appendChild(nm); row.appendChild(del); box.appendChild(row);
+    });
+    $('gcalAsk').checked = g.ask;
+  }
+
+  // --- 提醒檢查 ---
+  var notified={};
+  function checkDue(){
+    var now=Date.now();
+    var changed=false;
+    state.reminders.forEach(function(x){
+      if(!x.done && x.due <= now && !notified[x.id]){
+        notified[x.id] = true;
+        if(x.ackd) return;   // 已在電腦或先前確認過，不重複響鈴
+        // 使用者已在前景看到：標記已確認，伺服器就不會再推
+        if(!x.ackd){ x.ackd = true; changed = true; }
+        setStatus('⏰ 時間到：' + x.text, true);
+        startAlarm();
+      }
+    });
+    if(changed) save();
+    var soon=state.reminders.some(function(x){return !x.done && x.due-now < 86400000;});
+    if(soon) render();
+  }
+
+  // --- 語音辨識 ---
+  var rec = null;
+  var listening = false;
+  var isStarting = false;
+  var SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+  
+  var ERR_MSG={
+    'not-allowed':'麥克風權限未開啟。',
+    'service-not-allowed':'系統不允許語音服務。',
+    'audio-capture':'找不到麥克風，請確認沒有其他 App 正在錄音。',
+    'network':'請檢查網路連線。',
+    'no-speech':'沒聽到聲音，請再試一次。',
+    'aborted':'語音被中斷。'
+  };
+
+  function startRecognition(){
+    rec = new SR();
+    rec.lang = 'zh-TW';
+    rec.interimResults = true;
+    rec.maxAlternatives = 1;
+    
+    rec.onstart = function(){
+      isStarting = false;
+      listening = true;
+      $('micBtn').classList.add('btn-listening');
+      setStatus('請說話，我聽著呢…', false);
+      $('inp').value = '';
+    };
+    
+    rec.onend = function(){
+      isStarting = false;
+      listening = false;
+      $('micBtn').classList.remove('btn-listening');
+      var leftover = $('inp').value.trim();
+      if (leftover && !$('inp').dataset.added) {
+        add(leftover);
+        $('inp').value = '';
+      }
+      $('inp').dataset.added = '';
+      if($('status').textContent.indexOf('請說話') === 0){
+        if (isAndroid) {
+          setStatus('網頁語音未取得文字。請點擊輸入框，改用鍵盤上的麥克風輸入。', true);
+        } else {
+          setStatus('語音結束。', false);
+        }
+      }
+    };
+    
+    rec.onerror = function(e){
+      isStarting = false;
+      listening = false;
+      $('micBtn').classList.remove('btn-listening');
+      if (isAndroid && (e.error === 'service-not-allowed' || e.error === 'aborted')) {
+        setStatus('系統限制網頁語音。請點擊輸入框，改用鍵盤上的麥克風輸入。', true);
+      } else {
+        var errMsg = ERR_MSG[e.error] || ('發生錯誤：' + e.error);
+        setStatus(errMsg, true);
+      }
+    };
+    
+    rec.onresult = function(e){
+      var allTxt = '';
+      var hasFinal = false;
+      for (var i = 0; i < e.results.length; i++) {
+        var r = e.results[i];
+        if (r[0] && r[0].transcript) { allTxt += r[0].transcript; }
+        if (r.isFinal) hasFinal = true;
+      }
+      if (allTxt) {
+        $('inp').value = allTxt;
+        setStatus('辨識中：' + allTxt, false);
+      }
+      if (hasFinal && allTxt) {
+        $('inp').dataset.added = '1';
+        add(allTxt);
+        setTimeout(function(){
+          if($('inp').value === allTxt) {
+            $('inp').value = '';
+            $('inp').dataset.added = '';
+          }
+        }, 1000);
+      }
+    };
+    
+    try {
+      rec.start();
+    } catch(e) {
+      isStarting = false;
+      $('micBtn').classList.remove('btn-listening');
+      if (isAndroid) {
+        setStatus('無法啟動網頁語音。請改用鍵盤上的麥克風輸入。', true);
+      } else {
+        setStatus('麥克風啟動失敗。', true);
+      }
+    }
+  }
+
+  $('micBtn').addEventListener('click', function(e){
+    e.preventDefault(); 
+    $('inp').blur(); 
+    initAudio();
+    if(!SR){ setStatus('此瀏覽器不支援網頁語音輸入，請改用鍵盤麥克風。', true); return; }
+    if(listening || isStarting){ if(rec) { try { rec.stop(); } catch(err){} } return; }
+    if(!navigator.onLine){ setStatus('沒有網路連線，無法使用語音。', true); return; }
+    isStarting = true;
+    setStatus('準備語音中...', false);
+    setTimeout(function(){ startRecognition(); }, 400); 
+  });
+
+  $('addBtn').addEventListener('click',function(){
+    initAudio(); 
+    add($('inp').value);
+    $('inp').value='';
+  });
+  
+  $('inp').addEventListener('keydown',function(e){
+    if(e.key==='Enter'){
+      initAudio();
+      add($('inp').value);
+      $('inp').value='';
+    }
+  });
+  
+  tick();
+  render();
+})();
+</script>
+</body>
+</html>
