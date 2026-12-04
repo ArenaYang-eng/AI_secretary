@@ -35,6 +35,7 @@
   .clear-done { margin-left:auto; display:none; border:1px solid #ddd; background:#fff; color:#666; font-size:14px; padding:6px 12px; border-radius:8px; cursor:pointer; font-weight:400; }
   .clear-done.show { display:block; }
   .clear-done:hover { color:#d03030; border-color:#e5aaaa; }
+  @media (hover:none) { .row .del { opacity:1; } }
   .empty { font-size:15px; color:#aaa; padding:12px 4px; }
   .row { display:flex; align-items:center; gap:12px; padding:12px; border-radius:10px; border:1px solid #ddd; margin-bottom:8px; background:#fff; }
   .row .cbx { width:28px; height:28px; flex:none; cursor:pointer; accent-color:#1a1a1a; }
@@ -52,7 +53,6 @@
   .row .del { opacity:0; flex:none; width:40px; height:40px; border:none; background:transparent; color:#999; cursor:pointer; border-radius:8px; align-items:center; justify-content:center; display:flex; }
   .row:hover .del, .row:focus-within .del { opacity:1; }
   .del:hover { color:#d03030; background:#f8d7d7; }
-  @media (hover:none) { .row .del { opacity:1; } }
   .hint { font-size:13px; color:#999; margin-top:14px; line-height:1.7; }
 
   #stopAlarmBtn {
@@ -142,6 +142,12 @@
   .row .edit { flex:none; width:40px; height:40px; border:none; background:transparent; color:#999; cursor:pointer; border-radius:8px; align-items:center; justify-content:center; display:flex; opacity:0; }
   .row:hover .edit, .row:focus-within .edit { opacity:1; }
   .edit:hover { color:#1a1a1a; background:#eee; }
+  .row .gcal { flex:none; width:40px; height:40px; border:none; background:transparent; color:#999; cursor:pointer; border-radius:8px; align-items:center; justify-content:center; display:flex; }
+  .gcal:hover, .gcal:active { color:#1a1a1a; background:#eee; }
+  .acct-row { display:flex; align-items:center; gap:8px; padding:8px 0; border-top:1px solid #eee; font-size:15px; }
+  .acct-row .acct-name { flex:1; min-width:0; overflow-wrap:anywhere; }
+  .acct-row .btn { min-height:36px; padding:4px 12px; font-size:14px; }
+  .acct-input { width:100%; box-sizing:border-box; padding:9px; font-size:15px; border:1px solid #ccc; border-radius:8px; margin-top:6px; }
   @media (hover:none) { .row .edit { opacity:1; } }
   .note-txt { cursor:text; white-space:pre-wrap; word-break:break-word; }
   #noteEditText { width:100%; min-height:140px; box-sizing:border-box; padding:12px; font-size:18px; line-height:1.5; font-family:inherit; border:1px solid #ccc; border-radius:10px; resize:vertical; margin-bottom:12px; }
@@ -215,6 +221,20 @@ if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
       金鑰等同密碼，只貼到你自己的電腦，不要公開。
     </div>
 
+    <div class="settings-title" style="margin-top:18px;">Google 日曆帳號</div>
+    <div id="gcalAcctList"></div>
+    <input class="acct-input" id="gcalLabel" placeholder="名稱（選填，例如：私人、公務）" autocomplete="off">
+    <input class="acct-input" id="gcalEmail" type="email" inputmode="email" placeholder="Google 帳號 Email" autocomplete="off" autocapitalize="off">
+    <button class="btn" id="gcalAddBtn" style="width:100%;min-height:42px;margin-top:8px;">＋ 新增帳號</button>
+    <div class="settings-row">
+      <label for="gcalAsk">每次都詢問要加入哪個帳號</label>
+      <input type="checkbox" id="gcalAsk" checked>
+    </div>
+    <div class="backup-hint">
+      提醒旁的日曆按鈕會開啟 Google 日曆的新增頁面（已填好標題與時間），按「儲存」才會寫入。
+      帳號需已在這支手機的瀏覽器登入；若手機裝了 Google 日曆 App，有時會直接用 App 目前的帳號。
+    </div>
+
     <div class="settings-title" style="margin-top:18px;">提醒音量</div>
     <div class="settings-row">
       <label for="volumeRange">音量</label>
@@ -243,6 +263,15 @@ if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
     </div>
   </div>
 
+  <div class="modal-backdrop" id="gcalModal">
+    <div class="modal">
+      <h3>加到 Google 日曆</h3>
+      <p id="gcalSummary"></p>
+      <div class="modal-actions" id="gcalChoices"></div>
+      <div class="modal-actions" style="margin-top:8px;"><button class="btn" id="gcalCancelBtn">取消</button></div>
+    </div>
+  </div>
+
   <div class="modal-backdrop" id="importModal">
     <div class="modal">
       <h3>匯入備份</h3>
@@ -255,7 +284,7 @@ if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
     </div>
   </div>
 
-  <div class="hint">小秘書說明：資料只保存在這台裝置上。可使用「資料與提醒設定」備份、分享或匯入資料。「提醒」到時間會變紅色並發出柔和提示音。安卓手機若無法網頁語音輸入，請直接使用鍵盤上的麥克風圖示。</div>
+  <div class="hint">小秘書說明：資料預設只保存在這台裝置上（若開啟「與電腦同步」，則會同步到你自己的 Cloudflare 空間）。可使用「資料與提醒設定」備份、分享或匯入資料。「提醒」到時間會變紅色並發出柔和提示音。安卓手機若無法網頁語音輸入，請直接使用鍵盤上的麥克風圖示。</div>
 </div>
 
 <button id="stopAlarmBtn">停止響鈴</button>
@@ -835,6 +864,21 @@ if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
   updateSyncUI();
   updatePushUI();
   itemsSync().then(function(){ pushSync(true); });
+  $('gcalCancelBtn').addEventListener('click', closeGcalModal);
+  $('gcalModal').addEventListener('click', function(e){ if (e.target === $('gcalModal')) closeGcalModal(); });
+  $('gcalAddBtn').addEventListener('click', function(){
+    var email = $('gcalEmail').value.trim().toLowerCase(), label = $('gcalLabel').value.trim();
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)){ setStatus('請輸入正確的 Google 帳號 Email。', true); return; }
+    var g = loadG();
+    g.accounts = g.accounts.filter(function(a){ return a.email !== email; });
+    g.accounts.push({email:email, label:label});
+    saveG(g);
+    $('gcalEmail').value = ''; $('gcalLabel').value = '';
+    renderGcalSettings();
+    setStatus('已新增帳號：' + email, false);
+  });
+  $('gcalAsk').addEventListener('change', function(){ var g = loadG(); g.ask = $('gcalAsk').checked; saveG(g); });
+  renderGcalSettings();
   $('settingsBtn').addEventListener('click', function(){
     $('settingsPanel').classList.toggle('show');
   });
@@ -985,31 +1029,51 @@ if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
   }
 
   // --- 解析自然語言時間 ---
-  function parseTime(text){
-    var n=new Date();var t=new Date(n);var m;
+  // 支援：N分鐘後／半小時後／N小時後、今天／明天／後天／大後天、M月D日、M/D、YYYY年M月D日、上午／下午／晚上、N點／N:MM／N點半
+  var DATE_RE = /(?:(\d{4})\s*[年\/\-]\s*)?(\d{1,2})\s*(?:月|\/)\s*(\d{1,2})\s*[日號号]?/;
+  var CLOCK_RE = /\d{1,2}\s*(?:[點点]|[:：]\s*\d{1,2})/;
+  function parseTime(text, nowOverride){
+    var n=nowOverride?new Date(nowOverride):new Date();var t=new Date(n);var m;
     if((m=text.match(/(\d+)\s*分鐘後/))){t.setMinutes(t.getMinutes()+parseInt(m[1],10));return t;}
     if((m=text.match(/半小時後/))){t.setMinutes(t.getMinutes()+30);return t;}
     if((m=text.match(/(\d+)\s*小時後/))){t.setHours(t.getHours()+parseInt(m[1],10));return t;}
-    if(text.indexOf('明天')>-1)t.setDate(t.getDate()+1);
+    var explicitDay=false, hasDate=false;
+    if((m=text.match(DATE_RE)) && parseInt(m[2],10)>=1 && parseInt(m[2],10)<=12 && parseInt(m[3],10)>=1 && parseInt(m[3],10)<=31){
+      var yr=m[1]?parseInt(m[1],10):n.getFullYear();
+      t=new Date(yr,parseInt(m[2],10)-1,parseInt(m[3],10),n.getHours(),n.getMinutes(),0,0);
+      var today0=new Date(n.getFullYear(),n.getMonth(),n.getDate());
+      if(!m[1] && new Date(t.getFullYear(),t.getMonth(),t.getDate())<today0) t.setFullYear(t.getFullYear()+1); // 今年已過 → 明年
+      explicitDay=true; hasDate=true;
+    }else if(text.indexOf('大後天')>-1||text.indexOf('大后天')>-1){t.setDate(t.getDate()+3);explicitDay=true;}
+    else if(text.indexOf('後天')>-1||text.indexOf('后天')>-1){t.setDate(t.getDate()+2);explicitDay=true;}
+    else if(text.indexOf('明天')>-1){t.setDate(t.getDate()+1);explicitDay=true;}
+    else if(text.indexOf('今天')>-1){explicitDay=true;}
     var hour=null,min=0;
-    var hm=text.match(/(\d{1,2})\s*[點:：]\s*(\d{1,2})?/);
-    if(hm){hour=parseInt(hm[1],10);if(hm[2])min=parseInt(hm[2],10);}
-    else if((m=text.match(/(\d{1,2})\s*點/))){hour=parseInt(m[1],10);}
+    var hm=text.match(/(\d{1,2})\s*[點点:：]\s*(\d{1,2})?/);
+    if(hm){hour=parseInt(hm[1],10);if(hm[2])min=parseInt(hm[2],10);else if(/\d\s*[點点]\s*半/.test(text))min=30;}
     if(hour===null){
       if(/今晚|晚上/.test(text)){hour=19;min=0;}
       else if(/中午/.test(text)){hour=12;min=0;}
+      else if(hasDate){hour=9;min=0;}      // 只有日期、沒講時間 → 預設早上 9 點
       else return null;
     }
     if(/下午|晚上|今晚/.test(text)&&hour<12)hour+=12;
     t.setHours(hour,min,0,0);
-    if(t<n&&text.indexOf('明天')===-1)t.setDate(t.getDate()+1);
+    if(t<n&&!explicitDay)t.setDate(t.getDate()+1);
     return t;
   }
-  
+
+  // 沒說「提醒我」，但同時有明確日期／今天明天後天 + 幾點 → 也視為要提醒的事
+  function looksTimed(text){
+    return CLOCK_RE.test(text) && (DATE_RE.test(text) || /今天|明天|後天|后天/.test(text));
+  }
+
   function stripTimeWords(text){
     return text.replace(/(請|幫我|記得)?提醒我/g,'')
-      .replace(/(明天|今天|今晚|早上|上午|中午|下午|晚上)/g,'')
-      .replace(/\d{1,2}\s*[點:：]\s*\d{0,2}\s*(分)?/g,'')
+      .replace(/\d{4}\s*[年\/\-]\s*\d{1,2}\s*(?:月|\/)\s*\d{1,2}\s*[日號号]?/g,'')
+      .replace(/\d{1,2}\s*(?:月|\/)\s*\d{1,2}\s*[日號号]?/g,'')
+      .replace(/(大後天|大后天|後天|后天|明天|今天|今晚|早上|上午|中午|下午|晚上)/g,'')
+      .replace(/\d{1,2}\s*[點点:：]\s*\d{0,2}\s*(分|半)?/g,'')
       .replace(/\d+\s*(分鐘|小時)後/g,'').trim();
   }
 
@@ -1019,7 +1083,7 @@ if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
     if(!text) return;
     
     var normalized = normalizeNumbers(text);
-    var isRem = /提醒我|提醒|記得提醒|鬧鐘|闹钟|叫我/.test(normalized);
+    var isRem = /提醒我|提醒|記得提醒|鬧鐘|闹钟|叫我/.test(normalized) || looksTimed(normalized);
     
     if(isRem){
       var due = parseTime(normalized);
@@ -1045,6 +1109,7 @@ if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
   function esc(s){var d=document.createElement('div');d.textContent=s;return d.innerHTML;}
   var DEL='<button class="del" aria-label="刪除"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M4 7h16"/><path d="M9 7V5a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2"/><path d="M6 7l1 13a1 1 0 0 0 1 1h8a1 1 0 0 0 1-1l1-13"/></svg></button>';
   
+  var GCAL='<button class="gcal" aria-label="加到 Google 日曆"><svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3.5" y="5" width="17" height="15" rx="2"/><path d="M3.5 10h17"/><path d="M8 3v4"/><path d="M16 3v4"/><path d="M12 13v5"/><path d="M9.5 15.5h5"/></svg></button>';
   var EDIT='<button class="edit" aria-label="修改"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20h4L19 9l-4-4L4 16z"/><path d="M13.5 6.5l4 4"/></svg></button>';
   function rowHTML(item,isRem){
     if(isRem){
@@ -1056,7 +1121,7 @@ if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
       else if(diff<3600000)label=Math.ceil(diff/60000)+' 分鐘後';
       else if(diff<86400000)label=Math.round(diff/3600000)+' 小時後 · '+fmtDate(new Date(item.due));
       else label=fmtDate(new Date(item.due));
-      return '<div class="row'+dueCls+(item.done?' done':'')+'" data-id="'+item.id+'"><input type="checkbox" class="cbx" '+(item.done?'checked':'')+'><div class="body"><div class="txt">'+esc(item.text)+'</div><div class="meta">'+label+'</div></div>'+DEL+'</div>';
+      return '<div class="row'+dueCls+(item.done?' done':'')+'" data-id="'+item.id+'"><input type="checkbox" class="cbx" '+(item.done?'checked':'')+'><div class="body"><div class="txt">'+esc(item.text)+'</div><div class="meta">'+label+'</div></div>'+GCAL+DEL+'</div>';
     }
     return '<div class="row'+(item.done?' done':'')+'" data-id="'+item.id+'"><input type="checkbox" class="cbx" '+(item.done?'checked':'')+'><div class="body"><div class="txt note-txt">'+esc(item.text)+'</div></div>'+EDIT+DEL+'</div>';
   }
@@ -1123,12 +1188,100 @@ if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
         var eb=row.querySelector('.edit'); if(eb) eb.addEventListener('click',openEdit);
         var tx=row.querySelector('.note-txt'); if(tx) tx.addEventListener('click',openEdit);
       }
+      var gb=row.querySelector('.gcal'); if(gb) gb.addEventListener('click',function(){ openGcal(id); });
       row.querySelector('.del').addEventListener('click',function(){
         state.reminders=state.reminders.filter(function(x){return x.id!==id});
         state.notes=state.notes.filter(function(x){return x.id!==id});
         save();render();setStatus('已刪除', false);
       });
     });
+  }
+
+  // --- 加到 Google 日曆（開啟已填好的新增頁面；可選擇帳號）---
+  var GCAL_KEY = 'secretary_gcal';
+  function loadG(){
+    try{
+      var g = JSON.parse(localStorage.getItem(GCAL_KEY));
+      if (g && Array.isArray(g.accounts)) return {accounts:g.accounts, last:g.last||'', ask:g.ask!==false};
+    }catch(e){}
+    return {accounts:[], last:'', ask:true};
+  }
+  function saveG(g){ try{ localStorage.setItem(GCAL_KEY, JSON.stringify(g)); }catch(e){} }
+  function p2(n){ return (n<10?'0':'')+n; }
+  function gcalStamp(d){
+    return d.getFullYear()+p2(d.getMonth()+1)+p2(d.getDate())+'T'+p2(d.getHours())+p2(d.getMinutes())+'00';
+  }
+  function gcalUrl(item, email){
+    var tz = 'Asia/Taipei';
+    try{ tz = Intl.DateTimeFormat().resolvedOptions().timeZone || tz; }catch(e){}
+    var q = ['action=TEMPLATE', 'text='+encodeURIComponent(item.text),
+      'dates='+gcalStamp(new Date(item.due))+'/'+gcalStamp(new Date(item.due+3600000)),
+      'details='+encodeURIComponent('由 AI 小秘書建立'), 'ctz='+encodeURIComponent(tz)];
+    if (email) q.push('authuser='+encodeURIComponent(email));
+    return 'https://calendar.google.com/calendar/render?'+q.join('&');
+  }
+  function openExternal(u){
+    var a = document.createElement('a');
+    a.href = u; a.target = '_blank'; a.rel = 'noopener';
+    document.body.appendChild(a); a.click(); document.body.removeChild(a);
+  }
+  function closeGcalModal(){ $('gcalModal').classList.remove('show'); }
+  function doGcal(item, email){
+    var g = loadG();
+    g.last = email || '';
+    saveG(g);
+    closeGcalModal();
+    openExternal(gcalUrl(item, email));
+    setStatus('已開啟 Google 日曆' + (email ? '（' + email + '）' : '') + '，請按「儲存」完成加入。', false);
+  }
+  function openGcal(id){
+    var item = null;
+    state.reminders.forEach(function(x){ if (x.id === id) item = x; });
+    if (!item) return;
+    var g = loadG();
+    if (!g.accounts.length){ doGcal(item, ''); return; }
+    var known = g.accounts.some(function(a){ return a.email === g.last; });
+    if (!g.ask && known){ doGcal(item, g.last); return; }
+    $('gcalSummary').textContent = item.text + '（' + fmtDate(new Date(item.due)) + '）';
+    var box = $('gcalChoices'); box.innerHTML = '';
+    var accts = g.accounts.slice().sort(function(a,b){ return (b.email===g.last) - (a.email===g.last); });
+    accts.forEach(function(a){
+      var b = document.createElement('button');
+      b.className = 'btn';
+      b.textContent = (a.email===g.last ? '★ ' : '') + (a.label ? a.label + '（' + a.email + '）' : a.email);
+      b.addEventListener('click', function(){ doGcal(item, a.email); });
+      box.appendChild(b);
+    });
+    var nb = document.createElement('button');
+    nb.className = 'btn';
+    nb.textContent = '不指定帳號（用瀏覽器目前登入的）';
+    nb.addEventListener('click', function(){ doGcal(item, ''); });
+    box.appendChild(nb);
+    $('gcalModal').classList.add('show');
+  }
+  function renderGcalSettings(){
+    var g = loadG(), box = $('gcalAcctList');
+    box.innerHTML = '';
+    if (!g.accounts.length){
+      box.innerHTML = '<div class="backup-hint" style="margin-top:0;">尚未新增帳號。沒有新增時，會用瀏覽器目前登入的 Google 帳號。</div>';
+    }
+    g.accounts.forEach(function(a, i){
+      var row = document.createElement('div');
+      row.className = 'acct-row';
+      var nm = document.createElement('div');
+      nm.className = 'acct-name';
+      nm.textContent = (a.label ? a.label + '　' : '') + a.email;
+      var del = document.createElement('button');
+      del.className = 'btn btn-danger';
+      del.textContent = '刪除';
+      del.addEventListener('click', function(){
+        var g2 = loadG(); g2.accounts.splice(i, 1);
+        if (g2.last === a.email) g2.last = '';
+        saveG(g2); renderGcalSettings();
+      });
+      row.appendChild(nm); row.appendChild(del); box.appendChild(row);
+    });
+    $('gcalAsk').checked = g.ask;
   }
 
   // --- 提醒檢查 ---
